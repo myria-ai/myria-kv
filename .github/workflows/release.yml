@@ -1,0 +1,570 @@
+# Copyright 2026 Myria AI
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Myria-KV Release Pipeline:
+#   1. Builds all 3 wheel variants (myria-kv / myria-kv-cuda13 / myria-kv-non-cuda)
+#      across x86_64 + arm64 and Python 3.10–3.13 via _build-wheel.yml.
+#   2. Verifies wheel metadata, Apache-2.0 LICENSE-APACHE & NOTICE inclusion, and
+#      generates SHA256SUMS.txt.
+#   3. Attaches all wheels + SHA256SUMS.txt to the GitHub Release (requires zero
+#      PyPI credentials).
+#   4. Optionally publishes to PyPI when repository variable ENABLE_PYPI_PUBLISH=true
+#      or when triggered manually with publish_target=pypi / testpypi (supports
+#      PyPI Trusted Publishing OIDC automatically when PYPI_API_TOKEN is unset,
+#      or falls back to secrets.PYPI_API_TOKEN).
+#   5. Builds, smoke-tests (amd64 + arm64 via QEMU), and pushes multi-arch container
+#      images to ghcr.io/<owner>/myria-kv:<version> and :<version>-cuda13, sourcing
+#      cp312 wheels from PyPI (when publish_target=pypi) or directly from the
+#      published GitHub Release assets (when PyPI is deferred).
+#
+# Triggering:
+#   - Publishing a GitHub Release (e.g. tag v1.0.0) runs the release automatically.
+#     (Simply pushing a git tag to a Private repo does NOT trigger publishing.)
+#   - Manual workflow_dispatch defaults to publish_target=none, publish_images=false
+#     for safe dry-run validation in a Private repository.
+
+name: Myria-KV Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        type: string
+        default: "v1.0.0"
+        required: true
+      publish_target:
+        description: "PyPI target: none (skip PyPI) | testpypi | pypi"
+        type: choice
+        default: none
+        options:
+          - none
+          - testpypi
+          - pypi
+      publish_github_release:
+        description: "Attach built wheels & SHA256SUMS.txt to the GitHub Release"
+        type: boolean
+        default: false
+      publish_images:
+        description: "Build & push multi-arch GHCR images (requires Public GitHub Release or publish_target=pypi)"
+        type: boolean
+        default: false
+      tag_latest:
+        description: "Also promote :latest and :latest-cuda13 tags after image smoke tests pass"
+        type: boolean
+        default: true
+      python_versions:
+        description: "JSON array of Python versions to build"
+        type: string
+        default: '["3.10", "3.11", "3.12", "3.13"]'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: myria-kv-release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Validate release metadata & Dockerfiles
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      publish_target: ${{ steps.meta.outputs.publish_target }}
+      publish_github_release: ${{ steps.meta.outputs.publish_github_release }}
+      publish_images: ${{ steps.meta.outputs.publish_images }}
+      tag_latest: ${{ steps.meta.outputs.tag_latest }}
+      python_versions: ${{ steps.meta.outputs.python_versions }}
+      full_matrix: ${{ steps.meta.outputs.full_matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Resolve release parameters
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
+          ENABLE_PYPI_PUBLISH: ${{ vars.ENABLE_PYPI_PUBLISH }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PUBLISH_TARGET: ${{ inputs.publish_target }}
+          INPUT_PUBLISH_GH_RELEASE: ${{ inputs.publish_github_release }}
+          INPUT_PUBLISH_IMAGES: ${{ inputs.publish_images }}
+          INPUT_TAG_LATEST: ${{ inputs.tag_latest }}
+          INPUT_PYTHON_VERSIONS: ${{ inputs.python_versions }}
+        run: |
+          if [ "$EVENT_NAME" = "release" ]; then
+            TAG="$RELEASE_TAG"
+            if [ "$ENABLE_PYPI_PUBLISH" = "true" ]; then
+              if [ "$RELEASE_PRERELEASE" = "true" ]; then
+                PUBLISH_TARGET="testpypi"
+              else
+                PUBLISH_TARGET="pypi"
+              fi
+            else
+              PUBLISH_TARGET="none"
+            fi
+            if [ "$RELEASE_PRERELEASE" = "true" ]; then
+              PUBLISH_IMAGES="false"
+              TAG_LATEST="false"
+            else
+              PUBLISH_IMAGES="true"
+              TAG_LATEST="true"
+            fi
+            PUBLISH_GH_RELEASE="true"
+            PYTHON_VERSIONS='["3.10", "3.11", "3.12", "3.13"]'
+          else
+            TAG="$INPUT_TAG"
+            PUBLISH_TARGET="$INPUT_PUBLISH_TARGET"
+            PUBLISH_GH_RELEASE="$INPUT_PUBLISH_GH_RELEASE"
+            PUBLISH_IMAGES="$INPUT_PUBLISH_IMAGES"
+            TAG_LATEST="$INPUT_TAG_LATEST"
+            PYTHON_VERSIONS="$INPUT_PYTHON_VERSIONS"
+          fi
+
+          VERSION="${TAG#v}"
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+|\.post[0-9]+|\.dev[0-9]+)?$'; then
+            echo "::error::Invalid release version '${VERSION}' derived from tag '${TAG}'"
+            exit 1
+          fi
+
+          FULL_MATRIX=$(PY_VERS="$PYTHON_VERSIONS" python3 -c '
+          import json, os
+          vers = sorted(json.loads(os.environ["PY_VERS"]))
+          print("true" if vers == ["3.10", "3.11", "3.12", "3.13"] else "false")
+          ')
+
+          echo "Resolved release: tag=${TAG}, version=${VERSION}, publish_target=${PUBLISH_TARGET}, gh_release=${PUBLISH_GH_RELEASE}, images=${PUBLISH_IMAGES}, latest=${TAG_LATEST}, full_matrix=${FULL_MATRIX}"
+          {
+            echo "tag=${TAG}"
+            echo "version=${VERSION}"
+            echo "publish_target=${PUBLISH_TARGET}"
+            echo "publish_github_release=${PUBLISH_GH_RELEASE}"
+            echo "publish_images=${PUBLISH_IMAGES}"
+            echo "tag_latest=${TAG_LATEST}"
+            echo "python_versions=${PYTHON_VERSIONS}"
+            echo "full_matrix=${FULL_MATRIX}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Verify master.Dockerfile & master-cuda13.Dockerfile parity
+        run: |
+          normalize() {
+            sed -E \
+              -e 's|FROM nvidia/cuda:[0-9.]+-devel-ubuntu22\.04@sha256:[0-9a-f]+ AS cudalibs|FROM nvidia/cuda:X-devel-ubuntu22.04@sha256:X AS cudalibs|' \
+              -e 's|libcudart\.so\.[0-9]+|libcudart.so.X|g' \
+              -e 's|myria-kv(-cuda13)?==|myria-kv-X==|g' "$1"
+          }
+          diff -u <(normalize docker/master.Dockerfile) <(normalize docker/master-cuda13.Dockerfile)
+
+  wheel-cuda12-x86_64:
+    name: Wheel (cuda12 x86_64)
+    needs: [prepare]
+    uses: ./.github/workflows/_build-wheel.yml
+    with:
+      variant: cuda
+      architecture: x86_64
+      python-versions: ${{ needs.prepare.outputs.python_versions }}
+      artifact-prefix: myria-kv-release-cuda12-x86_64
+      version-override: ${{ needs.prepare.outputs.version }}
+
+  wheel-cuda12-arm64:
+    name: Wheel (cuda12 arm64)
+    needs: [prepare]
+    uses: ./.github/workflows/_build-wheel.yml
+    with:
+      variant: cuda
+      architecture: arm64
+      python-versions: ${{ needs.prepare.outputs.python_versions }}
+      artifact-prefix: myria-kv-release-cuda12-arm64
+      version-override: ${{ needs.prepare.outputs.version }}
+
+  wheel-cuda13-x86_64:
+    name: Wheel (cuda13 x86_64)
+    needs: [prepare]
+    uses: ./.github/workflows/_build-wheel.yml
+    with:
+      variant: cuda13
+      architecture: x86_64
+      python-versions: ${{ needs.prepare.outputs.python_versions }}
+      artifact-prefix: myria-kv-release-cuda13-x86_64
+      version-override: ${{ needs.prepare.outputs.version }}
+
+  wheel-cuda13-arm64:
+    name: Wheel (cuda13 arm64)
+    needs: [prepare]
+    uses: ./.github/workflows/_build-wheel.yml
+    with:
+      variant: cuda13
+      architecture: arm64
+      python-versions: ${{ needs.prepare.outputs.python_versions }}
+      artifact-prefix: myria-kv-release-cuda13-arm64
+      version-override: ${{ needs.prepare.outputs.version }}
+
+  wheel-non-cuda-x86_64:
+    name: Wheel (non-cuda x86_64)
+    needs: [prepare]
+    uses: ./.github/workflows/_build-wheel.yml
+    with:
+      variant: non-cuda
+      architecture: x86_64
+      python-versions: ${{ needs.prepare.outputs.python_versions }}
+      artifact-prefix: myria-kv-release-non-cuda-x86_64
+      version-override: ${{ needs.prepare.outputs.version }}
+
+  wheel-non-cuda-arm64:
+    name: Wheel (non-cuda arm64)
+    needs: [prepare]
+    uses: ./.github/workflows/_build-wheel.yml
+    with:
+      variant: non-cuda
+      architecture: arm64
+      python-versions: ${{ needs.prepare.outputs.python_versions }}
+      artifact-prefix: myria-kv-release-non-cuda-arm64
+      version-override: ${{ needs.prepare.outputs.version }}
+
+  publish-wheels:
+    name: Verify & publish wheels
+    needs:
+      - prepare
+      - wheel-cuda12-x86_64
+      - wheel-cuda12-arm64
+      - wheel-cuda13-x86_64
+      - wheel-cuda13-arm64
+      - wheel-non-cuda-x86_64
+      - wheel-non-cuda-arm64
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+    outputs:
+      cuda12_amd64_whl: ${{ steps.collect.outputs.cuda12_amd64_whl }}
+      cuda12_arm64_whl: ${{ steps.collect.outputs.cuda12_arm64_whl }}
+      cuda13_amd64_whl: ${{ steps.collect.outputs.cuda13_amd64_whl }}
+      cuda13_arm64_whl: ${{ steps.collect.outputs.cuda13_arm64_whl }}
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      PUBLISH_TARGET: ${{ needs.prepare.outputs.publish_target }}
+      FULL_MATRIX: ${{ needs.prepare.outputs.full_matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download all release wheels
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-all
+          pattern: myria-kv-release-*
+
+      - name: Collect wheels, record cp312 filenames & generate SHA256SUMS.txt
+        id: collect
+        run: |
+          mkdir -p dist-release
+          find dist-all -name "*.whl" -exec cp {} dist-release/ \;
+          (cd dist-release && sha256sum *.whl | sort -k2 > SHA256SUMS.txt)
+          ls -lh dist-release/
+          cat dist-release/SHA256SUMS.txt
+          python3 - <<'PY'
+          import os, pathlib
+          whls = sorted(p.name for p in pathlib.Path("dist-release").glob("*.whl"))
+          def pick(prefix, arch):
+              matches = [w for w in whls if w.startswith(prefix) and "cp312" in w and arch in w]
+              return matches[0] if matches else ""
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"cuda12_amd64_whl={pick('myria_kv-', 'x86_64')}\n")
+              fh.write(f"cuda12_arm64_whl={pick('myria_kv-', 'aarch64')}\n")
+              fh.write(f"cuda13_amd64_whl={pick('myria_kv_cuda13-', 'x86_64')}\n")
+              fh.write(f"cuda13_arm64_whl={pick('myria_kv_cuda13-', 'aarch64')}\n")
+          PY
+
+      - name: Verify wheel metadata, version & Apache-2.0 files
+        run: |
+          python3 -m pip install --disable-pip-version-check packaging
+          python3 - <<'PY'
+          import os, pathlib, zipfile
+          from packaging.utils import parse_wheel_filename
+          from packaging.version import Version
+
+          expected_version = Version(os.environ["RELEASE_VERSION"])
+          whls = sorted(pathlib.Path("dist-release").glob("*.whl"))
+          assert whls, "No wheels found in dist-release/"
+          for whl in whls:
+              name, ver, _build, _tags = parse_wheel_filename(whl.name)
+              assert ver == expected_version, f"{whl.name}: expected {expected_version}, got {ver}"
+              assert name in {"myria-kv", "myria-kv-cuda13", "myria-kv-non-cuda"}, f"Unexpected package: {name}"
+              with zipfile.ZipFile(whl) as zf:
+                  members = zf.namelist()
+              for req in ("LICENSE-APACHE", "NOTICE"):
+                  assert any(".dist-info/" in m and m.rsplit("/", 1)[-1] == req for m in members), \
+                      f"{whl.name}: missing {req} in .dist-info/"
+          print(f"Verified {len(whls)} wheel(s) for version {expected_version}")
+          if os.environ["FULL_MATRIX"] == "true":
+              assert len(whls) == 24, f"Expected 24 wheels for full matrix, got {len(whls)}"
+          PY
+
+      - name: Upload bundled release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: myria-kv-release-bundle-${{ needs.prepare.outputs.version }}
+          path: dist-release/
+
+      - name: Attach wheels & checksums to GitHub Release
+        if: needs.prepare.outputs.publish_github_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          files: |
+            dist-release/*.whl
+            dist-release/SHA256SUMS.txt
+
+      - name: Pre-flight index check (TestPyPI / PyPI)
+        if: >-
+          needs.prepare.outputs.full_matrix == 'true' &&
+          (needs.prepare.outputs.publish_target == 'testpypi' ||
+           needs.prepare.outputs.publish_target == 'pypi')
+        run: |
+          if [ "$PUBLISH_TARGET" = "pypi" ]; then
+            INDEX_URL="https://pypi.org/simple"
+          else
+            INDEX_URL="https://test.pypi.org/simple"
+          fi
+          python3 scripts/ci/testpypi_wheel_gate.py validate-upload-state \
+            --directory dist-release \
+            --index-url "$INDEX_URL" \
+            --version "$RELEASE_VERSION"
+
+      - name: Publish wheels to TestPyPI
+        if: needs.prepare.outputs.publish_target == 'testpypi'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: dist-release/
+          skip-existing: true
+          password: ${{ secrets.TEST_PYPI_API_TOKEN }}
+
+      - name: Publish wheels to PyPI
+        if: needs.prepare.outputs.publish_target == 'pypi'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist-release/
+          skip-existing: true
+          password: ${{ secrets.PYPI_API_TOKEN }}
+
+      - name: Wait for index propagation
+        if: >-
+          needs.prepare.outputs.full_matrix == 'true' &&
+          (needs.prepare.outputs.publish_target == 'testpypi' ||
+           needs.prepare.outputs.publish_target == 'pypi')
+        run: |
+          if [ "$PUBLISH_TARGET" = "pypi" ]; then
+            INDEX_URL="https://pypi.org/simple"
+          else
+            INDEX_URL="https://test.pypi.org/simple"
+          fi
+          python3 scripts/ci/testpypi_wheel_gate.py wait-upload-state \
+            --directory dist-release \
+            --index-url "$INDEX_URL" \
+            --version "$RELEASE_VERSION" \
+            --attempts 10 \
+            --initial-delay 5 \
+            --max-delay 30
+
+  publish-images:
+    name: Publish GHCR image (${{ matrix.flavor }})
+    needs: [prepare, publish-wheels]
+    if: >-
+      needs.prepare.outputs.publish_images == 'true' &&
+      (needs.prepare.outputs.publish_target == 'pypi' ||
+       needs.prepare.outputs.publish_github_release == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flavor: cuda12
+            dockerfile: docker/master.Dockerfile
+            package: myria-kv
+            tag_suffix: ""
+          - flavor: cuda13
+            dockerfile: docker/master-cuda13.Dockerfile
+            package: myria-kv-cuda13
+            tag_suffix: "-cuda13"
+    env:
+      MOONCAKE_VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      PUBLISH_TARGET: ${{ needs.prepare.outputs.publish_target }}
+      MOONCAKE_PACKAGE: ${{ matrix.package }}
+      FLAVOR: ${{ matrix.flavor }}
+      TAG_SUFFIX: ${{ matrix.tag_suffix }}
+      IMAGE_TAG: ${{ needs.prepare.outputs.version }}${{ matrix.tag_suffix }}
+      CUDA12_AMD64_WHL: ${{ needs.publish-wheels.outputs.cuda12_amd64_whl }}
+      CUDA12_ARM64_WHL: ${{ needs.publish-wheels.outputs.cuda12_arm64_whl }}
+      CUDA13_AMD64_WHL: ${{ needs.publish-wheels.outputs.cuda13_amd64_whl }}
+      CUDA13_ARM64_WHL: ${{ needs.publish-wheels.outputs.cuda13_arm64_whl }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Resolve GHCR repository & wheel source
+        run: |
+          REPO="ghcr.io/$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          echo "REPO=${REPO}" >> "$GITHUB_ENV"
+          if [ "$PUBLISH_TARGET" = "pypi" ]; then
+            echo "WHEEL_URL_AMD64=" >> "$GITHUB_ENV"
+            echo "WHEEL_URL_ARM64=" >> "$GITHUB_ENV"
+          else
+            if [ "$FLAVOR" = "cuda13" ]; then
+              AMD64_WHL="$CUDA13_AMD64_WHL"
+              ARM64_WHL="$CUDA13_ARM64_WHL"
+            else
+              AMD64_WHL="$CUDA12_AMD64_WHL"
+              ARM64_WHL="$CUDA12_ARM64_WHL"
+            fi
+            if [ -z "$AMD64_WHL" ] || [ -z "$ARM64_WHL" ]; then
+              echo "::error::Missing cp312 wheel filenames for ${FLAVOR} (amd64='${AMD64_WHL}', arm64='${ARM64_WHL}')"
+              exit 1
+            fi
+            BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
+            echo "WHEEL_URL_AMD64=${BASE}/${AMD64_WHL}" >> "$GITHUB_ENV"
+            echo "WHEEL_URL_ARM64=${BASE}/${ARM64_WHL}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Wait for cp312 amd64+arm64 wheels on PyPI
+        if: needs.prepare.outputs.publish_target == 'pypi'
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, time, urllib.request
+
+          ver = os.environ["MOONCAKE_VERSION"]
+          pkg = os.environ["MOONCAKE_PACKAGE"]
+          url = f"https://pypi.org/pypi/{pkg}/{ver}/json"
+          for attempt in range(1, 13):
+              try:
+                  data = json.load(urllib.request.urlopen(url, timeout=30))
+                  arch_ok = {"x86_64": False, "aarch64": False}
+                  for f in data.get("urls", []):
+                      fn = f.get("filename", "")
+                      if fn.endswith(".whl") and "cp312" in fn:
+                          for a in arch_ok:
+                              if a in fn:
+                                  arch_ok[a] = True
+                  if all(arch_ok.values()):
+                      print(f"Found cp312 amd64+arm64 wheels for {pkg}=={ver}")
+                      sys.exit(0)
+                  print(f"Attempt {attempt}/12: waiting for wheels ({arch_ok})...", flush=True)
+              except Exception as exc:
+                  print(f"Attempt {attempt}/12: PyPI query pending ({exc})", flush=True)
+              time.sleep(15)
+          sys.exit(f"Timed out waiting for cp312 amd64+arm64 wheels of {pkg}=={ver} on PyPI")
+          PY
+
+      - name: Verify GitHub Release wheel URLs are reachable
+        if: needs.prepare.outputs.publish_target != 'pypi'
+        run: |
+          for u in "$WHEEL_URL_AMD64" "$WHEEL_URL_ARM64"; do
+            echo "Checking $u"
+            curl --retry 5 --retry-delay 5 -fsSLI "$u" >/dev/null
+          done
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf -- \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/lib/android \
+            /usr/local/share/boost
+          sudo docker system prune -af || true
+          df -h
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push multi-arch image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64,linux/arm64
+          provenance: false
+          sbom: false
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+            org.opencontainers.image.licenses=Apache-2.0
+          build-args: |
+            MOONCAKE_VERSION=${{ needs.prepare.outputs.version }}
+            WHEEL_URL_AMD64=${{ env.WHEEL_URL_AMD64 }}
+            WHEEL_URL_ARM64=${{ env.WHEEL_URL_ARM64 }}
+          tags: ${{ env.REPO }}:${{ env.IMAGE_TAG }}
+          push: true
+
+      - name: Smoke test amd64 image
+        run: |
+          docker run --rm --platform linux/amd64 \
+            "${REPO}:${IMAGE_TAG}" bash -c '
+              set -euo pipefail
+              python3 -c "import ctypes, pathlib, mooncake, mooncake.engine, mooncake.store; ctypes.CDLL(str(pathlib.Path(mooncake.__file__).parent / \"libmooncake_master_router.so\"))"
+              mooncake_master --version
+              mooncake_client --version
+              mooncake_memory_engine_v2 --version
+              mooncake_vnode_table --version
+              echo "amd64 smoke ok"
+            '
+
+      - name: Smoke test arm64 image (QEMU)
+        run: |
+          docker run --rm --platform linux/arm64 \
+            "${REPO}:${IMAGE_TAG}" bash -c '
+              set -euo pipefail
+              python3 -c "import ctypes, pathlib, mooncake, mooncake.engine, mooncake.store; ctypes.CDLL(str(pathlib.Path(mooncake.__file__).parent / \"libmooncake_master_router.so\"))"
+              mooncake_master --version
+              mooncake_client --version
+              mooncake_memory_engine_v2 --version
+              mooncake_vnode_table --version
+              echo "arm64 smoke ok"
+            '
+
+      - name: Promote :latest${{ matrix.tag_suffix }} tag
+        if: needs.prepare.outputs.tag_latest == 'true'
+        run: |
+          docker buildx imagetools create \
+            --tag "${REPO}:latest${TAG_SUFFIX}" \
+            "${REPO}:${IMAGE_TAG}"

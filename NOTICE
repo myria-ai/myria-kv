@@ -1,0 +1,93 @@
+Myria-KV
+Copyright 2026 Myria AI (https://github.com/myria-ai)
+Repository: https://github.com/myria-ai/myria-kv
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE-APACHE).
+
+================================================================================
+Upstream Attribution (Apache License 2.0, Section 4(b) & 4(c))
+================================================================================
+
+Myria-KV is derived from Mooncake (https://github.com/kvcache-ai/Mooncake,
+v0.3.13.post1), Copyright 2024-2026 KVCache.AI and Mooncake Authors, licensed
+under the Apache License, Version 2.0.
+
+Major architectural additions and modifications introduced by Myria AI include:
+- mooncake-store-v2/: Ground-up C++20 coroutine-based client runtime decoupled
+  into Real Client, Memory Engine (multi-memfd NUMA + sidecar mode), Local
+  Engine (io_uring + 3-tier WFQ scheduler + 4096-shard index + cross-tier LRU),
+  and standalone C ABI Master Router (4096-vnode multi-cluster federation).
+- mooncake-store/: Simple HA high-throughput leader/standby replication
+  (binary chunked WalRing, parallel WAL replay, dual-pool shard/segment
+  checkpoint), Master metadata memory compaction and jemalloc integration,
+  global Lease-LRU cross-shard memory eviction, 4-state client lifecycle,
+  cross-host replication & bucket-level erasure coding, and SSD read coalescing.
+
+All existing copyright, patent, trademark, and attribution notices from upstream
+Mooncake and its vendored components (including Meta CacheLib / Folly, {fmt},
+yalantinglibs, etc.) are preserved intact in their respective files.
+
+================================================================================
+Third-Party Components & Binary Redistribution Notices
+================================================================================
+
+When built and distributed in binary form (such as Python wheels or container
+images), Myria-KV may incorporate or bundle the following third-party software:
+
+1. jemalloc (https://github.com/jemalloc/jemalloc)
+   - License: BSD 2-Clause License
+   - Usage: Linked into mooncake_master (and bundled in Python wheels) when STORE_USE_JEMALLOC=ON.
+   - Copyright (C) 2002-present Jason Evans <jasone@canonware.com>.
+     Copyright (C) 2007-2012 Mozilla Foundation.
+     Copyright (C) 2009-present Facebook, Inc. All rights reserved.
+
+2. liburing (https://github.com/axboe/liburing)
+   - License: Dual-licensed under LGPL-2.1 and MIT License.
+   - Usage: Linked by mooncake-store and mooncake-store-v2 for Linux io_uring
+     asynchronous disk I/O. Where redistributed in binary form, liburing is
+     included under the terms of the MIT License.
+   - Copyright (C) 2019-present Jens Axboe and liburing contributors.
+
+3. xxHash (https://github.com/Cyan4973/xxHash)
+   - License: BSD 2-Clause License
+   - Copyright (C) 2012-present Yann Collet.
+
+4. Zstandard / zstd (https://github.com/facebook/zstd)
+   - License: Dual-licensed under BSD 3-Clause License and GPLv2.
+   - Usage: Where redistributed in binary form, zstd is included under the
+     terms of the BSD 3-Clause License.
+   - Copyright (c) Meta Platforms, Inc. and affiliates.
+
+5. gflags (https://github.com/gflags/gflags)
+   - License: BSD 3-Clause License
+   - Copyright (c) 2006, Google Inc. All rights reserved.
+
+6. glog (https://github.com/google/glog)
+   - License: BSD 3-Clause License
+   - Copyright (c) 2008, Google Inc. All rights reserved.
+
+7. JsonCpp (https://github.com/open-source-parsers/jsoncpp)
+   - License: MIT License / Public Domain
+   - Copyright (c) 2007-2010 Baptiste Lepilleur and The JsonCpp Authors.
+
+8. libunwind (https://github.com/libunwind/libunwind)
+   - License: MIT License
+   - Copyright (c) 2002 Hewlett-Packard Co. and libunwind contributors.
+
+9. yaml-cpp (https://github.com/jbeder/yaml-cpp)
+   - License: MIT License
+   - Copyright (c) 2008-2015 Jesse Beder.
+
+10. Asio (https://github.com/chriskohlhoff/asio)
+    - License: Boost Software License 1.0 (BSL-1.0)
+    - Copyright (c) 2003-2024 Christopher M. Kohlhoff.
+
+11. etcd clientv3 (https://github.com/etcd-io/etcd)
+    - License: Apache License 2.0
+    - Usage: Bundled via libetcd_wrapper.so when USE_ETCD=ON.
+
+12. CRC-32C block-combination algorithm note
+    - mooncake-store-v2/src/common/crc32c.cpp implements the GF(2) polynomial
+      shift-and-combine method popularized by zlib's crc32_combine (zlib License,
+      Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler), written from
+      scratch for the CRC-32C (Castagnoli) polynomial.

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "myria-kv",
+  "owner": {
+    "name": "Myria AI"
+  },
+  "metadata": {
+    "description": "Built-in Claude Code skills for working with Myria-KV (based on Mooncake): deployment troubleshooting, local CI validation, and the Python API."
+  },
+  "plugins": [
+    {
+      "name": "mooncake-troubleshoot",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/myria-ai/myria-kv.git",
+        "path": ".claude/skills/mooncake-troubleshoot"
+      },
+      "description": "Systematically diagnose Myria-KV / Mooncake deployment and runtime issues (services, RDMA, env vars, connectivity, logs) and propose fixes.",
+      "homepage": "https://github.com/myria-ai/myria-kv/tree/main/.claude/skills/mooncake-troubleshoot"
+    },
+    {
+      "name": "mooncake-ci-local",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/myria-ai/myria-kv.git",
+        "path": ".claude/skills/mooncake-ci-local"
+      },
+      "description": "Run pre-PR local validation reproducing the reproducible parts of GitHub Actions.",
+      "homepage": "https://github.com/myria-ai/myria-kv/tree/main/.claude/skills/mooncake-ci-local"
+    },
+    {
+      "name": "mooncake-api",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/myria-ai/myria-kv.git",
+        "path": ".claude/skills/mooncake-api"
+      },
+      "description": "Work with the Myria-KV / Mooncake Store, Transfer Engine, and EP/Backend Python APIs.",
+      "homepage": "https://github.com/myria-ai/myria-kv/tree/main/.claude/skills/mooncake-api"
+    }
+  ]
+}

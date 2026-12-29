@@ -1,0 +1,83 @@
+enable_metric_reporting: true
+metrics_port: 9003
+rpc_port: 50051
+rpc_thread_num: 16
+rpc_address: "0.0.0.0"
+rpc_interface: ""
+rpc_conn_timeout_seconds: 0
+rpc_enable_tcp_no_delay: true
+batch_exist_max_inline_keys: 512
+batch_exist_queue_timeout_ms: 1000
+
+default_kv_lease_ttl: 10000
+default_kv_soft_pin_ttl: 1800000
+max_kv_soft_pin_ttl: 86400000
+allow_evict_soft_pinned_objects: true
+eviction_ratio: 0.1
+# Overrides the 0.90 code default. A value of 1.0 disables proactive
+# usage-ratio eviction; allocation-failure-triggered eviction remains enabled.
+eviction_high_watermark_ratio: 1.0
+# A memory eviction task brings the usage down to this ratio; a negative
+# value derives it as eviction_high_watermark_ratio - eviction_ratio.
+# eviction_low_watermark_ratio: -1.0
+# Metadata shards (of 1024) the eviction thread processes per step of a
+# memory eviction task and of an unmount cleanup (1-1024). A step stops
+# early, after its batch of 16 shards or its shard, while client requests the
+# eviction thread processes (NotifyOffloadSuccess, BatchEvictDiskReplica)
+# wait.
+# mem_evict_shards_per_round: 64
+# unmount_cleanup_shards_per_round: 2
+
+# Dynamic MEMORY replica fanout is disabled by default. Replica removal is
+# driven by the existing memory eviction/reclaim path; when a dynamic replica
+# is evicted, Master records a short recreate cooldown so hot-read admission
+# does not immediately add the same capacity back.
+dynamic_replication_mode: "off"
+dynamic_replication_heat_window_seconds: 10
+dynamic_replication_admission_qps_threshold: 0.8
+dynamic_replication_max_memory_replicas: 2
+
+enable_multi_tenants: false
+tenant_quota_connector_type: "file"
+tenant_quota_connector_uri: ""
+
+enable_ha: false
+# With enable_ha the master runs Simple HA, which replicates the metadata to
+# the standby, unless enable_simple_ha is false (or enable_oplog,
+# enable_snapshot / enable_snapshot_restore, a memory_allocator other than
+# offset or an HA backend other than etcd keeps the existing HA). The two
+# masters find each other through etcd; no peer address is configured.
+enable_simple_ha: true
+# simple_ha_local_address: "10.0.0.1:50051"
+# simple_ha_replication_port: 50052
+# simple_ha_replication_address: "10.0.0.1:50052"
+# simple_ha_pull_interval_ms: 1000
+# simple_ha_pull_max_entries: 131072
+# simple_ha_wal_slots: 31457280
+# simple_ha_lease_ttl_ms: 4000
+# simple_ha_keepalive_interval_ms: 1000
+# simple_ha_serve_deadline_ms: 3100
+# simple_ha_checkpoint_session_timeout_ms: 30000
+# simple_ha_checkpoint_shard_worker_num: 32
+# simple_ha_checkpoint_segment_worker_num: 2
+# simple_ha_checkpoint_pull_rate_mb: 5120
+# simple_ha_restored_client_grace_ms: 60000
+# simple_ha_presence_max_wait_ms: 5000
+# simple_ha_probe_timeout_ms: 200
+# simple_ha_probe_attempts: 2
+etcd_endpoints: "http://localhost:2379"
+root_fs_dir: ""
+cluster_id: "mooncake_cluster"
+memory_allocator: "offset"
+client_live_ttl_sec: 60
+
+# OpLog store configuration for HA hot-standby replication
+enable_oplog: false
+# Batch standby base polling/retry delay in milliseconds
+oplog_poll_interval_ms: 1000
+# Maximum consecutive retryable batch-standby failure window in seconds
+batch_oplog_retry_timeout_sec: 180
+
+enable_http_metadata_server: false
+http_metadata_server_host: "0.0.0.0"
+http_metadata_server_port: 8080

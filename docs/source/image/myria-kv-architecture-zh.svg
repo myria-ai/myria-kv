@@ -1,0 +1,242 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" width="1120" height="620" role="img" aria-label="Myria-KV 分布式 KV Cache 系统架构图：左侧为 Master 控制面，右上方为推理引擎接入层，右下方为存储节点集群（DRAM + NVMe SSD 数据面）">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 18px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 12px; font-weight: 400; }
+
+    .zone-ctrl { fill: #f3f9f7; stroke: #0d6b5f; stroke-width: 1.5; }
+    .zone-inf { fill: #f4f7fc; stroke: #2f5b8f; stroke-width: 1.5; }
+    .zone-store { fill: #fdf8f2; stroke: #c26316; stroke-width: 1.5; }
+    .zone-legend { fill: #f9faf9; stroke: #d4dcd8; stroke-width: 1; }
+
+    .zone-hd-ctrl { fill: #0d6b5f; font-size: 13px; font-weight: 700; }
+    .zone-hd-inf { fill: #244a75; font-size: 13px; font-weight: 700; }
+    .zone-hd-store { fill: #a44f0d; font-size: 13px; font-weight: 700; }
+
+    .card { fill: #ffffff; stroke: #c5d1cc; stroke-width: 1.1; }
+    .card-ctrl { fill: #ffffff; stroke: #7db4a9; stroke-width: 1.1; }
+    .card-ctrl-accent { fill: #e1f1ec; stroke: #0d6b5f; stroke-width: 1.1; }
+    .card-inf { fill: #ffffff; stroke: #8aa8cc; stroke-width: 1.1; }
+    .card-node { fill: #ffffff; stroke: #d8a679; stroke-width: 1.3; }
+    .card-node-bg { fill: #f9efe5; stroke: #e3be9b; stroke-width: 1; }
+    .card-rc { fill: #fff5eb; stroke: #d4823d; stroke-width: 1.1; }
+    .card-mr { fill: #edf6f3; stroke: #5a9e91; stroke-width: 1.1; }
+    .card-dram { fill: #eef4fb; stroke: #5882b5; stroke-width: 1.1; }
+    .card-ssd { fill: #f6f1fb; stroke: #7c5fa8; stroke-width: 1.1; }
+    .pill { fill: #e6f2ee; stroke: #9bc5bb; stroke-width: 0.9; }
+
+    .h3 { fill: #17231f; font-size: 13px; font-weight: 700; }
+    .h4 { fill: #17231f; font-size: 12px; font-weight: 700; }
+    .desc { fill: #53635d; font-size: 10.5px; }
+    .desc-sm { fill: #53635d; font-size: 9.8px; }
+    .pill-txt { fill: #0b574d; font-size: 10px; font-weight: 600; }
+    .edge-ctrl { fill: #0d6b5f; font-size: 10px; font-weight: 600; }
+    .edge-ipc { fill: #244a75; font-size: 10px; font-weight: 600; }
+    .edge-data { fill: #a44f0d; font-size: 10px; font-weight: 600; }
+
+    .line-ctrl { stroke: #0d6b5f; stroke-width: 1.6; stroke-dasharray: 5,3.5; fill: none; }
+    .line-ipc { stroke: #2f5b8f; stroke-width: 1.7; fill: none; }
+    .line-data { stroke: #c26316; stroke-width: 2.0; fill: none; }
+    .line-int { stroke: #6a7a74; stroke-width: 1.3; fill: none; }
+  </style>
+
+  <defs>
+    <marker id="arr-ctrl-zh" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#0d6b5f"/>
+    </marker>
+    <marker id="arr-ipc-zh" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#2f5b8f"/>
+    </marker>
+    <marker id="arr-data-zh" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#c26316"/>
+    </marker>
+    <marker id="arr-int-zh" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#6a7a74"/>
+    </marker>
+  </defs>
+
+  <!-- Outer White Canvas -->
+  <rect x="2" y="2" width="1116" height="616" rx="14" class="canvas"/>
+
+  <!-- Header -->
+  <text x="26" y="31" class="title">Myria-KV 系统架构</text>
+  <text x="1096" y="31" text-anchor="end" class="subtitle">Master 控制面（左）  ·  推理引擎接入层（右上）  ·  分布式存储节点数据面（右下）</text>
+
+  <!-- ============================================================ -->
+  <!-- LEFT COLUMN (UPPER): CONTROL PLANE (MASTER)                  -->
+  <!-- ============================================================ -->
+  <rect x="20" y="52" width="304" height="392" rx="12" class="zone-ctrl"/>
+  <text x="36" y="76" class="zone-hd-ctrl">Master 控制面（多集群 Simple HA）</text>
+
+  <!-- Root etcd -->
+  <rect x="36" y="92" width="272" height="68" rx="8" class="card-ctrl-accent"/>
+  <text x="172" y="114" text-anchor="middle" class="h3">Root etcd 与集群内 etcd</text>
+  <text x="172" y="132" text-anchor="middle" class="desc">4096 Vnode 路由表 · 候选节点 · 成员发现</text>
+  <text x="172" y="148" text-anchor="middle" class="desc">Leader 选主 · 零搬迁弹性扩缩容</text>
+
+  <!-- Simple HA Master Cluster 1 -->
+  <rect x="36" y="176" width="272" height="64" rx="8" class="card-ctrl"/>
+  <text x="50" y="196" class="h4">Master 集群 1（Simple HA）</text>
+  <rect x="50" y="205" width="108" height="25" rx="5" class="pill"/>
+  <text x="104" y="221" text-anchor="middle" class="pill-txt">Leader（主）</text>
+  <path d="M161 217.5 H187" class="line-ctrl" marker-start="url(#arr-ctrl-zh)" marker-end="url(#arr-ctrl-zh)"/>
+  <rect x="190" y="205" width="104" height="25" rx="5" class="card"/>
+  <text x="242" y="221" text-anchor="middle" class="desc-sm">Standby（热备）</text>
+
+  <!-- Simple HA Master Cluster 2 -->
+  <rect x="36" y="252" width="272" height="64" rx="8" class="card-ctrl"/>
+  <text x="50" y="272" class="h4">Master 集群 2（Simple HA）</text>
+  <rect x="50" y="281" width="108" height="25" rx="5" class="pill"/>
+  <text x="104" y="297" text-anchor="middle" class="pill-txt">Leader（主）</text>
+  <path d="M161 293.5 H187" class="line-ctrl" marker-start="url(#arr-ctrl-zh)" marker-end="url(#arr-ctrl-zh)"/>
+  <rect x="190" y="281" width="104" height="25" rx="5" class="card"/>
+  <text x="242" y="297" text-anchor="middle" class="desc-sm">Standby（热备）</text>
+
+  <!-- Cluster M indicator -->
+  <rect x="36" y="328" width="272" height="34" rx="8" class="card-ctrl" stroke-dasharray="4,3"/>
+  <text x="172" y="349" text-anchor="middle" class="desc">···  Master 集群 M（横向扩展 · 兼容单集群 M=1）</text>
+
+  <!-- Control Plane Capabilities Footer -->
+  <rect x="36" y="374" width="272" height="56" rx="8" class="card"/>
+  <text x="172" y="393" text-anchor="middle" class="pill-txt">≤ 80 B 元数据 · 24 B 内联副本 · Lease-LRU 淘汰</text>
+  <text x="172" y="409" text-anchor="middle" class="desc-sm">401 万 keys/s 并行 Checkpoint · 52–66 万/s WAL 回放</text>
+  <text x="172" y="423" text-anchor="middle" class="desc-sm">4 状态客户端生命周期 · 跨主机副本与 Bucket 级 EC</text>
+
+  <!-- ============================================================ -->
+  <!-- LEFT COLUMN (LOWER): LEGEND                                  -->
+  <!-- ============================================================ -->
+  <rect x="20" y="468" width="304" height="128" rx="10" class="zone-legend"/>
+  <text x="36" y="491" class="h4">数据流与控制流图例</text>
+
+  <line x1="34" y1="514" x2="70" y2="514" class="line-ctrl" marker-end="url(#arr-ctrl-zh)"/>
+  <text x="80" y="518" class="desc-sm">控制面 / 元数据路径（RPC · Watch · 租约心跳）</text>
+
+  <line x1="34" y1="544" x2="70" y2="544" class="line-ipc" marker-start="url(#arr-ipc-zh)" marker-end="url(#arr-ipc-zh)"/>
+  <text x="80" y="548" class="desc-sm">本机零拷贝路径（IPC / SHM · memfd · io_uring）</text>
+
+  <line x1="34" y1="574" x2="70" y2="574" class="line-data" marker-start="url(#arr-data-zh)" marker-end="url(#arr-data-zh)"/>
+  <text x="80" y="578" class="desc-sm">跨节点高速数据面（RDMA / TCP · Push v4 · EC）</text>
+
+  <!-- ============================================================ -->
+  <!-- RIGHT COLUMN (UPPER): INFERENCE ENGINE LAYER                 -->
+  <!-- ============================================================ -->
+  <rect x="424" y="52" width="676" height="142" rx="12" class="zone-inf"/>
+  <text x="442" y="76" class="zone-hd-inf">推理引擎层 · 计算节点（SGLang / vLLM）</text>
+
+  <!-- Cache-Aware Router -->
+  <rect x="442" y="92" width="236" height="84" rx="8" class="card-inf"/>
+  <text x="560" y="114" text-anchor="middle" class="h3">缓存亲和路由器</text>
+  <text x="560" y="133" text-anchor="middle" class="desc mono">libmooncake_master_router.so</text>
+  <text x="560" y="150" text-anchor="middle" class="desc">C ABI lookup_all · 零重依赖</text>
+  <text x="560" y="165" text-anchor="middle" class="desc-sm">前缀缓存命中亲和调度</text>
+
+  <!-- Inference Workers (Dummy Clients) -->
+  <rect x="698" y="92" width="384" height="84" rx="8" class="card-inf"/>
+  <text x="890" y="114" text-anchor="middle" class="h3">推理工作进程（Dummy Clients）</text>
+  <text x="890" y="133" text-anchor="middle" class="desc">Prefill / Decode 节点 · 并发 TP / MLA Ranks</text>
+  <text x="890" y="150" text-anchor="middle" class="desc">Drop-in 兼容 <tspan class="mono">import mooncake</tspan> 与 IPC 协议</text>
+  <text x="890" y="165" text-anchor="middle" class="desc-sm">SGLang HiCache / vLLM 零代码改动接入</text>
+
+  <!-- ============================================================ -->
+  <!-- RIGHT COLUMN (LOWER, BELOW MASTER): STORAGE NODES            -->
+  <!-- ============================================================ -->
+  <rect x="424" y="246" width="676" height="350" rx="12" class="zone-store"/>
+  <text x="442" y="270" class="zone-hd-store">存储节点集群 · DRAM + NVMe SSD 存储池</text>
+
+  <!-- Storage Node 1 (Expanded Detail) -->
+  <rect x="442" y="286" width="380" height="292" rx="10" class="card-node"/>
+  <text x="456" y="308" class="h3">存储节点 1（Store v2 三模块解耦）</text>
+
+  <!-- Node 1 Row 1: Master Router + Real Client -->
+  <rect x="456" y="320" width="130" height="68" rx="7" class="card-mr"/>
+  <text x="521" y="340" text-anchor="middle" class="h4">Master Router</text>
+  <text x="521" y="357" text-anchor="middle" class="desc-sm">4096 Vnode 哈希环</text>
+  <text x="521" y="372" text-anchor="middle" class="desc-sm">previous 读回落</text>
+
+  <path d="M586 354 H604" class="line-int" marker-start="url(#arr-int-zh)" marker-end="url(#arr-int-zh)"/>
+
+  <rect x="606" y="320" width="202" height="68" rx="7" class="card-rc"/>
+  <text x="707" y="339" text-anchor="middle" class="h4">Real Client（C++20 协程）</text>
+  <text x="707" y="356" text-anchor="middle" class="desc-sm">SSD 读合并 · 时钟安全 Push v4</text>
+  <text x="707" y="371" text-anchor="middle" class="desc-sm">对端熔断器 · 线程数 -80–85%</text>
+
+  <!-- Node 1 Internal Arrow: Real Client <-> Memory Engine -->
+  <path d="M648 388 V414" class="line-ipc" marker-start="url(#arr-ipc-zh)" marker-end="url(#arr-ipc-zh)"/>
+  <text x="658" y="405" class="edge-ipc">memfd 零拷贝</text>
+
+  <!-- Node 1 Row 2: Memory Engine (DRAM) -->
+  <rect x="456" y="416" width="352" height="62" rx="7" class="card-dram"/>
+  <text x="470" y="436" class="h4">Memory Engine · DRAM 内存层</text>
+  <text x="470" y="453" class="desc-sm">进程内或独立 Sidecar（<tspan class="mono">mooncake_memory_engine_v2</tspan>）</text>
+  <text x="470" y="468" class="desc-sm">NUMA 多 memfd · 重启 Client 不丢缓存 · RDMA 远端读目标</text>
+
+  <!-- Node 1 Internal Arrow: Memory Engine <-> Local Engine -->
+  <path d="M566 478 V502" class="line-int" marker-start="url(#arr-int-zh)" marker-end="url(#arr-int-zh)"/>
+  <text x="576" y="494" class="desc-sm">异步落盘 Offload / 穿透读回</text>
+
+  <!-- Node 1 Row 3: Local Engine (NVMe SSD) -->
+  <rect x="456" y="504" width="352" height="62" rx="7" class="card-ssd"/>
+  <text x="470" y="524" class="h4">Local Engine · NVMe SSD 盘层</text>
+  <text x="470" y="541" class="desc-sm">零拷贝 <tspan class="mono">io_uring</tspan> · 4096 分片错峰索引</text>
+  <text x="470" y="556" class="desc-sm">3 级 WFQ 磁盘调度（16:4:1）· 跨层 LRU · 零扫描回归</text>
+
+  <!-- Storage Node 2..N (Cluster Stack) -->
+  <rect x="918" y="294" width="170" height="292" rx="10" class="card-node-bg"/>
+  <rect x="910" y="286" width="170" height="292" rx="10" class="card-node"/>
+  <text x="922" y="308" class="h3">节点 2 ··· N</text>
+
+  <rect x="924" y="320" width="142" height="68" rx="7" class="card-rc"/>
+  <text x="995" y="343" text-anchor="middle" class="h4">Real Client</text>
+  <text x="995" y="360" text-anchor="middle" class="desc-sm">+ Master Router</text>
+  <text x="995" y="375" text-anchor="middle" class="desc-sm">全异步 C++20</text>
+
+  <path d="M995 388 V414" class="line-ipc" marker-start="url(#arr-ipc-zh)" marker-end="url(#arr-ipc-zh)"/>
+
+  <rect x="924" y="416" width="142" height="62" rx="7" class="card-dram"/>
+  <text x="995" y="440" text-anchor="middle" class="h4">Memory Engine</text>
+  <text x="995" y="457" text-anchor="middle" class="desc-sm">DRAM 内存池</text>
+  <text x="995" y="471" text-anchor="middle" class="desc-sm">RDMA 目标端</text>
+
+  <path d="M995 478 V502" class="line-int" marker-start="url(#arr-int-zh)" marker-end="url(#arr-int-zh)"/>
+
+  <rect x="924" y="504" width="142" height="62" rx="7" class="card-ssd"/>
+  <text x="995" y="528" text-anchor="middle" class="h4">Local Engine</text>
+  <text x="995" y="545" text-anchor="middle" class="desc-sm">NVMe SSD 池</text>
+  <text x="995" y="559" text-anchor="middle" class="desc-sm">io_uring · EC</text>
+
+  <!-- ============================================================ -->
+  <!-- CROSS-ZONE ARROWS (ZERO CROSSINGS)                           -->
+  <!-- ============================================================ -->
+
+  <!-- 1. Control Path: Root etcd -> Cache-Aware Router -->
+  <path d="M324 126 H440" class="line-ctrl" marker-end="url(#arr-ctrl-zh)"/>
+  <text x="374" y="117" text-anchor="middle" class="edge-ctrl">HTTP Watch</text>
+  <text x="374" y="142" text-anchor="middle" class="desc-sm">Vnode 路由表</text>
+
+  <!-- 2. Control Path: Master Clusters <-> Storage Nodes -->
+  <path d="M324 354 H440" class="line-ctrl" marker-start="url(#arr-ctrl-zh)" marker-end="url(#arr-ctrl-zh)"/>
+  <text x="374" y="343" text-anchor="middle" class="edge-ctrl">元数据 RPC</text>
+  <text x="374" y="370" text-anchor="middle" class="desc-sm">租约 · 心跳</text>
+  <text x="374" y="384" text-anchor="middle" class="desc-sm">副本与 EC 编排</text>
+
+  <!-- 3. Local IPC: Inference Workers <-> Storage Node 1 Real Client -->
+  <path d="M784 176 V318" class="line-ipc" marker-start="url(#arr-ipc-zh)" marker-end="url(#arr-ipc-zh)"/>
+  <text x="794" y="216" class="edge-ipc">本机 IPC / 共享内存</text>
+  <text x="794" y="230" class="desc-sm">Put · Get · 整批读合并</text>
+
+  <!-- 4. Local IPC: Inference Workers <-> Storage Node 2..N Real Client -->
+  <path d="M1038 176 V318" class="line-ipc" marker-start="url(#arr-ipc-zh)" marker-end="url(#arr-ipc-zh)"/>
+  <text x="1030" y="222" text-anchor="end" class="edge-ipc">本机 IPC / SHM</text>
+
+  <!-- 5. High-Speed Data Plane: Node 1 DRAM <-> Node 2..N DRAM -->
+  <path d="M810 447 H922" class="line-data" marker-start="url(#arr-data-zh)" marker-end="url(#arr-data-zh)"/>
+  <text x="866" y="438" text-anchor="middle" class="edge-data">RDMA / TCP</text>
+  <text x="866" y="462" text-anchor="middle" class="desc-sm">跨机内存读</text>
+
+  <!-- 6. High-Speed Data Plane: Node 1 SSD <-> Node 2..N SSD -->
+  <path d="M810 535 H922" class="line-data" marker-start="url(#arr-data-zh)" marker-end="url(#arr-data-zh)"/>
+  <text x="866" y="526" text-anchor="middle" class="edge-data">Push v4 · EC</text>
+  <text x="866" y="550" text-anchor="middle" class="desc-sm">跨机副本/解码</text>
+</svg>

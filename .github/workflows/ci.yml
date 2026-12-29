@@ -1,0 +1,402 @@
+# Copyright 2026 Myria AI
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: Myria-KV CI
+
+on:
+  push:
+    branches:
+      - "main"
+      - "release/**"
+  pull_request:
+    branches:
+      - "main"
+      - "release/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check-paths:
+    name: Detect changed areas
+    runs-on: ubuntu-24.04
+    outputs:
+      docs: ${{ steps.resolve.outputs.docs }}
+      code: ${{ steps.resolve.outputs.code }}
+    steps:
+      - name: Checkout source (PR only)
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Filter changed paths (PR only)
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            docs:
+              - 'docs/**'
+            code:
+              - 'CMakeLists.txt'
+              - 'dependencies.sh'
+              - 'pyproject.toml'
+              - 'mooncake-common/**'
+              - 'mooncake-integration/**'
+              - 'mooncake-store/**'
+              - 'mooncake-store-v2/**'
+              - 'mooncake-transfer-engine/**'
+              - 'mooncake-wheel/**'
+              - 'mooncake-reshard/**'
+              - 'scripts/**'
+              - 'docker/**'
+              - '.github/workflows/**'
+
+      - name: Resolve outputs (always run full CI on push/dispatch)
+        id: resolve
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "docs=${{ steps.filter.outputs.docs }}" >> "$GITHUB_OUTPUT"
+            echo "code=${{ steps.filter.outputs.code }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs=true" >> "$GITHUB_OUTPUT"
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  spell-check:
+    name: Spell check (typos)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run typos
+        uses: crate-ci/typos@v1.30.2
+
+  clang-format:
+    name: C/C++ format check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install clang-format-20
+        run: |
+          wget -q https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 20
+          sudo apt-get install -y clang-format-20
+
+      - name: Check changed C/C++ lines
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_REF="origin/${{ github.base_ref }}"
+          else
+            BEFORE_SHA="${{ github.event.before }}"
+            if [ -z "${BEFORE_SHA}" ] || [ "${BEFORE_SHA}" = "0000000000000000000000000000000000000000" ]; then
+              BASE_REF="HEAD~1"
+            else
+              BASE_REF="${BEFORE_SHA}"
+            fi
+          fi
+          if ! git rev-parse --verify "${BASE_REF}^{commit}" >/dev/null 2>&1; then
+            echo "Base commit '${BASE_REF}' does not exist (initial root commit); skipping changed-lines format check."
+            exit 0
+          fi
+          echo "Comparing against: ${BASE_REF}"
+          ./scripts/code_format.sh --check --changed-lines --base "${BASE_REF}"
+
+  release-gate-tests:
+    name: Python hygiene & wheel gate tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run TestPyPI wheel gate tests
+        run: |
+          python -m pip install --disable-pip-version-check \
+            packaging pytest==8.3.5
+          python -m pytest -q mooncake-wheel/tests/test_testpypi_wheel_gate.py
+
+  docs-check:
+    name: Sphinx docs build
+    needs: [check-paths]
+    if: >-
+      needs.check-paths.outputs.docs == 'true' ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event.before == '0000000000000000000000000000000000000000'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Sphinx dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r docs/requirements-docs.txt
+
+      - name: Build Sphinx HTML (warnings as errors)
+        run: make -C docs html SPHINXOPTS=-W
+
+  # C++ unit tests on native Linux runners (no restrictive Docker seccomp, so
+  # io_uring and move_pages work out of the box; if running in Docker locally
+  # with docker/mooncake-ci.Dockerfile, pass --security-opt seccomp=unconfined
+  # --cap-add SYS_NICE --ulimit memlock=-1).
+  cpp-unit-tests:
+    name: C++ unit tests (${{ matrix.arch }})
+    needs: [check-paths]
+    if: >-
+      needs.check-paths.outputs.code == 'true' ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event.before == '0000000000000000000000000000000000000000'
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            etcd_arch: amd64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            etcd_arch: arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      ETCD_VERSION: v3.6.1
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+    steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf -- \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/lib/android \
+            /usr/local/share/boost
+          df -h
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Restore ccache
+        id: ccache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-cpp-tests-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt', 'mooncake-store/CMakeLists.txt', 'mooncake-store-v2/CMakeLists.txt') }}-${{ github.sha }}
+          restore-keys: |
+            ccache-cpp-tests-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt', 'mooncake-store/CMakeLists.txt', 'mooncake-store-v2/CMakeLists.txt') }}-
+            ccache-cpp-tests-${{ matrix.arch }}-
+
+      - name: Install dependencies and etcd
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ccache ninja-build
+          sudo bash dependencies.sh -y
+          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+          python3 -m pip install --break-system-packages --no-cache-dir aiohttp
+          curl --retry 3 --retry-delay 2 -fsSL \
+            "https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}/etcd-${ETCD_VERSION}-linux-${{ matrix.etcd_arch }}.tar.gz" \
+            | tar -xz -C /tmp
+          sudo mv "/tmp/etcd-${ETCD_VERSION}-linux-${{ matrix.etcd_arch }}/etcd" \
+            "/tmp/etcd-${ETCD_VERSION}-linux-${{ matrix.etcd_arch }}/etcdctl" /usr/local/bin/
+          rm -rf "/tmp/etcd-${ETCD_VERSION}-linux-${{ matrix.etcd_arch }}"
+
+      - name: Reserve mooncake_client RPC port & configure swap on low-RAM runners
+        run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=50052
+          mem_mb=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo)
+          echo "Runner memory: ${mem_mb} MiB, CPUs: $(nproc)"
+          if [ "${mem_mb}" -lt 10000 ]; then
+            # Prevent Ubuntu 24.04 systemd-oomd from terminating Runner.Worker
+            # during transient C++20 template compile spikes.
+            sudo systemctl stop systemd-oomd 2>/dev/null || true
+            if [ "$(swapon --show | wc -l)" -eq 0 ]; then
+              sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+              swapon --show
+            fi
+          fi
+
+      - name: Build, verify Store v2 install, and run ctest
+        env:
+          USE_CUDA: "OFF"
+          WITH_STORE_V2: "ON"
+          EXTRA_CMAKE_ARGS: "-DENABLE_DEBUG_SYMBOLS=OFF -DBUILD_BENCHMARK=OFF -DBUILD_EXAMPLES=OFF"
+          REPORT_DIR: ${{ github.workspace }}/ctest-report
+          INSTALL_PREFIX: /tmp/myria-kv-install
+          CTEST_PARALLEL: "4"
+          # GitHub-hosted VM runners have no RoCE/IB fabric (some Azure ARM64
+          # VMs expose paravirtualized mana_0/manae_0 ibverbs devices without
+          # usable RoCE GIDs). Skip hardware-RDMA labeled tests on VM runners.
+          CTEST_EXCLUDE_LABELS: "rdma"
+        run: |
+          # Raise RLIMIT_MEMLOCK to unlimited so BucketLocalEngine / RealClient
+          # io_uring_register_buffers calls do not hit Ubuntu 24.04's 8 MiB
+          # non-root default.
+          sudo prlimit --memlock=unlimited --pid=$$
+          echo "ulimit -l: $(ulimit -l)"
+          bash scripts/ci/run_unit_tests.sh
+          for f in \
+            bin/mooncake_client_v2 \
+            bin/mooncake_memory_engine_v2 \
+            bin/mooncake_vnode_table \
+            lib/libmooncake_master_router.so \
+            include/mooncake_v2/master_router/mooncake_master_router.h; do
+            test -e "${INSTALL_PREFIX}/${f}" || { echo "Missing installed artifact: ${f}"; exit 1; }
+          done
+
+      - name: Save ccache
+        if: always() && steps.ccache-restore.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ steps.ccache-restore.outputs.cache-primary-key }}
+
+      - name: Upload test logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ctest-report-${{ matrix.arch }}
+          path: ${{ github.workspace }}/ctest-report
+
+  build-wheel-non-cuda:
+    name: Build wheel (non-cuda x86_64)
+    needs: [check-paths]
+    if: >-
+      needs.check-paths.outputs.code == 'true' ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event.before == '0000000000000000000000000000000000000000'
+    uses: ./.github/workflows/_build-wheel.yml
+    with:
+      variant: non-cuda
+      architecture: x86_64
+      python-versions: '["3.12"]'
+      artifact-prefix: myria-kv-wheel-non-cuda-x86_64
+      version-override: 0.0.0.dev0
+
+  build-wheel-cuda13:
+    name: Build wheel (cuda13 x86_64)
+    needs: [check-paths]
+    if: >-
+      (needs.check-paths.outputs.code == 'true' ||
+       github.event_name == 'workflow_dispatch' ||
+       github.event.before == '0000000000000000000000000000000000000000') &&
+      (github.event_name == 'push' ||
+       github.event_name == 'workflow_dispatch' ||
+       contains(github.event.pull_request.labels.*.name, 'run-cuda-ci'))
+    uses: ./.github/workflows/_build-wheel.yml
+    with:
+      variant: cuda13
+      architecture: x86_64
+      python-versions: '["3.12"]'
+      artifact-prefix: myria-kv-wheel-cuda13-x86_64
+      version-override: 0.0.0.dev0
+
+  test-wheel:
+    name: Wheel install & Store v2 E2E smoke
+    needs: [build-wheel-non-cuda]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ETCD_VERSION: v3.6.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download built wheel
+        uses: actions/download-artifact@v4
+        with:
+          name: myria-kv-wheel-non-cuda-x86_64-py312
+          path: mooncake-wheel/dist
+
+      - name: Install etcd and reserve port 50052
+        run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=50052
+          curl --retry 3 --retry-delay 2 -fsSL \
+            "https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}/etcd-${ETCD_VERSION}-linux-amd64.tar.gz" \
+            | tar -xz -C /tmp
+          sudo mv "/tmp/etcd-${ETCD_VERSION}-linux-amd64/etcd" \
+            "/tmp/etcd-${ETCD_VERSION}-linux-amd64/etcdctl" /usr/local/bin/
+          rm -rf "/tmp/etcd-${ETCD_VERSION}-linux-amd64"
+
+      - name: Run installation smoke test
+        env:
+          USE_CPU_TORCH: "1"
+        run: bash scripts/test_installation.sh
+
+      - name: Run CLI & Store v2 E2E suite
+        run: |
+          sudo prlimit --memlock=unlimited --pid=$$
+          echo "ulimit -l: $(ulimit -l)"
+          source test_env/bin/activate
+          python mooncake-wheel/tests/test_cli.py
+          python mooncake-wheel/tests/test_store_v2_e2e.py --require-etcd
+
+  ci-gate:
+    name: CI Gate
+    if: always()
+    needs:
+      - check-paths
+      - spell-check
+      - clang-format
+      - release-gate-tests
+      - docs-check
+      - cpp-unit-tests
+      - build-wheel-non-cuda
+      - build-wheel-cuda13
+      - test-wheel
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check required job results
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          failing=$(echo "$NEEDS_JSON" | jq -r '
+            to_entries[] |
+            select(.value.result != "success" and .value.result != "skipped") |
+            "\(.key): \(.value.result)"')
+          if [ -n "$failing" ]; then
+            echo "::error::The following jobs failed or were cancelled:"
+            echo "$failing"
+            exit 1
+          fi
+          echo "All checks passed or were acceptably skipped."

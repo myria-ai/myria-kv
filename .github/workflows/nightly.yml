@@ -1,0 +1,259 @@
+# Copyright 2026 Myria AI
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: Myria-KV Nightly
+
+on:
+  schedule:
+    # 03:00 CST (UTC+8)
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simple-ha-fault-injection:
+    name: Simple HA fault injection
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ETCD_VERSION: v3.6.1
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+    steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf -- \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/lib/android \
+            /usr/local/share/boost
+          df -h
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-nightly-ha-${{ hashFiles('CMakeLists.txt', 'mooncake-store/CMakeLists.txt') }}-${{ github.sha }}
+          restore-keys: |
+            ccache-nightly-ha-${{ hashFiles('CMakeLists.txt', 'mooncake-store/CMakeLists.txt') }}-
+            ccache-nightly-ha-
+
+      - name: Install dependencies and etcd
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ccache ninja-build
+          sudo bash dependencies.sh -y
+          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+          curl --retry 3 --retry-delay 2 -fsSL \
+            "https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}/etcd-${ETCD_VERSION}-linux-amd64.tar.gz" \
+            | tar -xz -C /tmp
+          sudo mv "/tmp/etcd-${ETCD_VERSION}-linux-amd64/etcd" \
+            "/tmp/etcd-${ETCD_VERSION}-linux-amd64/etcdctl" /usr/local/bin/
+          rm -rf "/tmp/etcd-${ETCD_VERSION}-linux-amd64"
+
+      - name: Run Simple HA fault injection scenarios
+        env:
+          USE_CUDA: "OFF"
+          WITH_STORE_V2: "ON"
+          EXTRA_CMAKE_ARGS: "-DENABLE_DEBUG_SYMBOLS=OFF -DBUILD_BENCHMARK=OFF -DBUILD_EXAMPLES=OFF"
+          REPORT_DIR: ${{ github.workspace }}/fault-report
+        run: |
+          mem_mb=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo)
+          if [ "${mem_mb}" -lt 10000 ]; then
+            sudo systemctl stop systemd-oomd 2>/dev/null || true
+            if [ "$(swapon --show | wc -l)" -eq 0 ]; then
+              sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+            fi
+          fi
+          sudo prlimit --memlock=unlimited --pid=$$
+          bash scripts/ci/run_fault_injection.sh
+
+      - name: Upload fault injection logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simple-ha-fault-report
+          path: ${{ github.workspace }}/fault-report
+
+  cross-host-replica-e2e:
+    name: Cross-host replica E2E
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+    steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf -- \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/lib/android \
+            /usr/local/share/boost
+          df -h
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-nightly-xhost-${{ hashFiles('CMakeLists.txt', 'mooncake-store/CMakeLists.txt') }}-${{ github.sha }}
+          restore-keys: |
+            ccache-nightly-xhost-
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ccache ninja-build
+          sudo bash dependencies.sh -y
+          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+
+      - name: Build master and cross-host replica driver
+        run: |
+          mem_mb=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo)
+          if [ "${mem_mb}" -lt 10000 ]; then
+            sudo systemctl stop systemd-oomd 2>/dev/null || true
+            if [ "$(swapon --show | wc -l)" -eq 0 ]; then
+              sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+            fi
+          fi
+          cmake -S . -B build -G Ninja \
+            -DBUILD_UNIT_TESTS=ON \
+            -DBUILD_BENCHMARK=OFF \
+            -DBUILD_EXAMPLES=OFF \
+            -DENABLE_DEBUG_SYMBOLS=OFF \
+            -DUSE_HTTP=ON \
+            -DUSE_ETCD=ON \
+            -DUSE_CUDA=OFF \
+            -DWITH_STORE_V2=ON \
+            -DWITH_EP=OFF \
+            -DWITH_STORE_RUST=OFF \
+            -DSTORE_USE_ETCD=ON \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build --target mooncake_master cross_host_replica_driver -j"$(nproc)"
+
+      # Runs placement, regressions, eviction, and backup-read scenarios under
+      # mem2_ssd2 plus mem1_ssd2 placement. (Note: the legacy `recovery`
+      # sub-check partial_put_with_failed_replica_id assumed pre-sub-healthy
+      # allocation on dead nodes before 3s heartbeat shielding was introduced.)
+      - name: Run cross-host replica scenarios (mem2_ssd2 & mem1_ssd2)
+        run: |
+          for scen in placement regressions eviction backup_on_failure backup_on_slow; do
+            python3 mooncake-store/tests/e2e/cross_host_replica_e2e.py \
+              --build build --no-build --work-dir "/tmp/xhost-mem2-${scen}" \
+              --mode mem2_ssd2 --scenario "${scen}"
+          done
+          python3 mooncake-store/tests/e2e/cross_host_replica_e2e.py \
+            --build build --no-build --work-dir /tmp/xhost-mem1 \
+            --mode mem1_ssd2 --scenario placement
+
+  build-wheel-non-cuda-x86_64:
+    name: Nightly wheel (non-cuda x86_64)
+    uses: ./.github/workflows/_build-wheel.yml
+    with:
+      variant: non-cuda
+      architecture: x86_64
+      python-versions: '["3.10", "3.12"]'
+      artifact-prefix: myria-kv-nightly-non-cuda-x86_64
+      version-override: 0.0.0.dev0
+
+  build-wheel-non-cuda-arm64:
+    name: Nightly wheel (non-cuda arm64)
+    uses: ./.github/workflows/_build-wheel.yml
+    with:
+      variant: non-cuda
+      architecture: arm64
+      python-versions: '["3.12"]'
+      artifact-prefix: myria-kv-nightly-non-cuda-arm64
+      version-override: 0.0.0.dev0
+
+  build-wheel-cuda13-x86_64:
+    name: Nightly wheel (cuda13 x86_64)
+    uses: ./.github/workflows/_build-wheel.yml
+    with:
+      variant: cuda13
+      architecture: x86_64
+      python-versions: '["3.12"]'
+      artifact-prefix: myria-kv-nightly-cuda13-x86_64
+      version-override: 0.0.0.dev0
+
+  python-e2e:
+    name: Full Python & Store v2 E2E
+    needs: [build-wheel-non-cuda-x86_64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ETCD_VERSION: v3.6.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download built wheel
+        uses: actions/download-artifact@v4
+        with:
+          name: myria-kv-nightly-non-cuda-x86_64-py312
+          path: mooncake-wheel/dist
+
+      - name: Install runtime tools, etcd, and Python test deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            iproute2 psmisc libibverbs1 libnuma1 libcurl4
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=50052
+          curl --retry 3 --retry-delay 2 -fsSL \
+            "https://github.com/etcd-io/etcd/releases/download/${ETCD_VERSION}/etcd-${ETCD_VERSION}-linux-amd64.tar.gz" \
+            | tar -xz -C /tmp
+          sudo mv "/tmp/etcd-${ETCD_VERSION}-linux-amd64/etcd" \
+            "/tmp/etcd-${ETCD_VERSION}-linux-amd64/etcdctl" /usr/local/bin/
+          rm -rf "/tmp/etcd-${ETCD_VERSION}-linux-amd64"
+          python3 -m venv e2e_env
+          source e2e_env/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install mooncake-wheel/dist/*.whl
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install numpy safetensors packaging
+
+      - name: Run full Python E2E suite
+        env:
+          REPORT_DIR: ${{ github.workspace }}/e2e-report
+        run: |
+          sudo prlimit --memlock=unlimited --pid=$$
+          echo "ulimit -l: $(ulimit -l)"
+          source e2e_env/bin/activate
+          bash scripts/ci/run_python_e2e.sh
+
+      - name: Upload E2E logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-e2e-report
+          path: ${{ github.workspace }}/e2e-report

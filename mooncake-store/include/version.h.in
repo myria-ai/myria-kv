@@ -1,0 +1,26 @@
+#pragma once
+
+#include <string>
+
+namespace mooncake {
+
+// Version information for the Mooncake system (used for RPC handshake)
+constexpr const char* MOONCAKE_STORE_VERSION = "@MOONCAKE_STORE_VERSION@";
+
+// Function to get the version string
+inline const std::string& GetMooncakeStoreVersion() {
+    static const std::string version(MOONCAKE_STORE_VERSION);
+    return version;
+}
+
+// Human-readable display version: sourced from pyproject.toml + short git hash
+// e.g. "0.3.10.post2 (git: abc1234def56)"
+// Used for --version and the startup log; does not affect RPC compatibility.
+constexpr const char* MOONCAKE_DISPLAY_VERSION = "@MOONCAKE_DISPLAY_VERSION@";
+
+// Full git commit the build was configured from, with "-dirty" appended when
+// tracked files had uncommitted changes, or "unknown" without a git checkout
+// (such a build can set MOONCAKE_GIT_COMMIT instead).
+constexpr const char* MOONCAKE_GIT_COMMIT = "@MOONCAKE_GIT_COMMIT@";
+
+}  // namespace mooncake

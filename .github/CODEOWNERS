@@ -1,0 +1,17 @@
+# Default code owners for myria-ai/myria-kv.
+# Update team/individual GitHub handles as maintainers are added to the org.
+
+* @myria-ai/maintainers
+
+/.github @myria-ai/maintainers
+/docs @myria-ai/maintainers
+/deploy @myria-ai/maintainers
+/monitoring @myria-ai/maintainers
+/mooncake-common @myria-ai/maintainers
+/mooncake-store @myria-ai/maintainers
+/mooncake-store/*/ha/ @myria-ai/maintainers
+/mooncake-store-v2 @myria-ai/maintainers
+/mooncake-transfer-engine @myria-ai/maintainers
+/mooncake-integration @myria-ai/maintainers
+/mooncake-wheel @myria-ai/maintainers
+/scripts @myria-ai/maintainers

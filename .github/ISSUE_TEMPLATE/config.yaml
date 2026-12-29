@@ -1,0 +1,4 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://github.com/myria-ai/myria-kv/tree/main/docs/source/myria-kv

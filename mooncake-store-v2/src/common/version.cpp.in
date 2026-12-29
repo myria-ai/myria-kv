@@ -1,0 +1,10 @@
+// Generated from src/common/version.cpp.in at configure time.
+#include "mooncake_v2/common/version.h"
+
+namespace mooncake::v2 {
+
+const char* Version() { return "@MOONCAKE_V2_VERSION@"; }
+const char* GitCommit() { return "@MOONCAKE_V2_GIT_COMMIT@"; }
+const char* DisplayVersion() { return "@MOONCAKE_V2_DISPLAY_VERSION@"; }
+
+}  // namespace mooncake::v2

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="556" viewBox="0 0 1040 556" role="img" aria-labelledby="title desc">
+  <title id="title">Standby checkpoint 双层 worker 示意图</title>
+  <desc id="desc">以两个 shard worker 和两个 segment worker 为例。物理 shard 18 归 0 号，17 归 1 号。每个 shard worker 均可向两个 segment worker 的独立队列提交批次。各段操作完成后结果返回提交者，由原 shard worker 收齐应答并发布对象。</desc>
+  <defs>
+    <marker id="submit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10z" fill="#157263"/>
+    </marker>
+    <marker id="reply" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1 9 5 1 9" fill="none" stroke="#36536f" stroke-width="1.7"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; fill: #163532; }
+    .label { font-size: 16px; fill: #486460; }
+    .head { font-size: 22px; font-weight: 650; }
+    .mono { font-family: Menlo, Consolas, monospace; font-size: 14px; fill: #364e59; }
+    .shard { fill: #f1f8f5; stroke: #9cbdb0; }
+    .segment { fill: #edf3f9; stroke: #a4bbd0; }
+    .edge { fill: none; stroke: #157263; stroke-width: 2.6; marker-end: url(#submit); }
+    .result { fill: none; stroke: #36536f; stroke-width: 2.2; stroke-dasharray: 7 5; }
+  </style>
+
+  <rect x="1" y="1" width="1038" height="554" rx="15" fill="#fff" stroke="#d5dfdc"/>
+  <text x="36" y="48" font-size="31" font-weight="700">Checkpoint 批次如何穿过两层 worker</text>
+  <text x="37" y="79" class="label">standby 全量同步 · 示例中两组各有 2 个常驻线程</text>
+  <line x1="36" y1="99" x2="1004" y2="99" stroke="#d5dfdc"/>
+
+  <text x="36" y="133" class="head">按物理 shard 分工</text>
+  <text x="36" y="159" class="mono">shard_index % shard_worker_count</text>
+  <text x="660" y="133" class="head">按 segment 分工</text>
+  <text x="660" y="159" class="mono">hash(segment_key) % segment_worker_count</text>
+
+  <rect class="shard" x="36" y="186" width="340" height="84" rx="10"/>
+  <text x="55" y="219" class="head">shard worker 0</text>
+  <text x="55" y="247" class="label">管理偶数 shard，本例为 shard 18</text>
+  <rect class="shard" x="36" y="299" width="340" height="84" rx="10"/>
+  <text x="55" y="332" class="head">shard worker 1</text>
+  <text x="55" y="360" class="label">管理奇数 shard，本例为 shard 17</text>
+
+  <text x="518" y="199" text-anchor="middle" font-size="16" fill="#157263">按目标队列提交子批</text>
+  <path class="edge" d="M376 218 H657"/>
+  <path class="edge" d="M376 248 H411 L624 354 H657"/>
+  <path d="M376 322 H411 L624 243 H657" fill="none" stroke="white" stroke-width="8"/>
+  <path class="edge" d="M376 322 H411 L624 243 H657"/>
+  <path class="edge" d="M376 373 H657"/>
+
+  <rect class="segment" x="660" y="186" width="344" height="84" rx="10"/>
+  <text x="680" y="219" class="head">队列 0 → segment worker 0</text>
+  <text x="680" y="247" class="label">管理 hash 取模为 0 的段，本例含段 A</text>
+  <rect class="segment" x="660" y="299" width="344" height="84" rx="10"/>
+  <text x="680" y="332" class="head">队列 1 → segment worker 1</text>
+  <text x="680" y="360" class="label">管理 hash 取模为 1 的段，本例含段 B</text>
+
+  <text x="36" y="421" class="label">收齐该对象所需的应答</text>
+  <text x="1004" y="421" text-anchor="end" class="label">完成地址申请、释放或用量更新</text>
+  <path class="result" d="M1000 440 H40" marker-end="url(#reply)"/>
+  <rect x="382" y="425" width="276" height="28" rx="14" fill="white"/>
+  <text x="520" y="446" text-anchor="middle" font-size="17" fill="#36536f">各子批结果返回各自的提交者</text>
+
+  <rect x="36" y="472" width="968" height="63" rx="8" fill="#f4f6f5"/>
+  <text x="54" y="498" font-size="17">例：shard 17 的对象在段 A、B 各有一个副本。shard worker 1 向队列 0 和 1 各投一个子批，</text>
+  <text x="54" y="522" font-size="17">收齐结果后发布对象。shard 18 的副本若也在段 A，会进入同一个队列 0。</text>
+</svg>

@@ -1,0 +1,181 @@
+# Copyright 2026 Myria AI
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Community quickstart stack:
+#   etcd + Simple HA Master pair (master-a, master-b) + Store v2 Client (TCP)
+#   + Prometheus + Grafana (with Mooncake & Myria-KV v2 dashboards preloaded).
+#
+# Build a local image first (or pull the prebuilt GHCR image via MYRIA_KV_IMAGE):
+#   MYRIA_KV_IMAGE=ghcr.io/myria-ai/myria-kv:1.0.0 docker compose -f deploy/docker-compose.yml up -d
+#   # or build locally:
+#   docker build -f docker/mooncake.Dockerfile --target runtime -t myria-kv:local .
+#   docker compose -f deploy/docker-compose.yml up -d
+
+services:
+  etcd:
+    image: quay.io/coreos/etcd:v3.6.1
+    container_name: myria-kv-etcd
+    command:
+      - etcd
+      - --name=myria-kv-etcd
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd:2380
+      - --initial-cluster=myria-kv-etcd=http://etcd:2380
+    ports:
+      - "2379:2379"
+    volumes:
+      - etcd-data:/etcd-data
+    networks:
+      - myria-kv
+
+  master-a:
+    image: ${MYRIA_KV_IMAGE:-myria-kv:local}
+    container_name: myria-kv-master-a
+    environment:
+      - LD_LIBRARY_PATH=/usr/local/lib:/usr/local/cuda/lib64:/usr/local/cuda/lib64/stubs
+    entrypoint: ["mooncake_master"]
+    command:
+      - --rpc_address=master-a
+      - --rpc_port=50051
+      - --simple_ha_replication_port=50061
+      - --metrics_port=9003
+      - --enable_ha=true
+      - --ha_backend_type=etcd
+      - --ha_backend_connstring=etcd:2379
+      - --etcd_endpoints=etcd:2379
+      - --cluster_id=myria_kv_demo
+      - --default_kv_lease_ttl=5000
+      - --enable_offload=true
+      - --enable_http_metadata_server=false
+      - --enable_snapshot=false
+      - --enable_snapshot_restore=false
+    ports:
+      - "50051:50051"
+      - "9003:9003"
+    depends_on:
+      - etcd
+    networks:
+      - myria-kv
+
+  master-b:
+    image: ${MYRIA_KV_IMAGE:-myria-kv:local}
+    container_name: myria-kv-master-b
+    environment:
+      - LD_LIBRARY_PATH=/usr/local/lib:/usr/local/cuda/lib64:/usr/local/cuda/lib64/stubs
+    entrypoint: ["mooncake_master"]
+    command:
+      - --rpc_address=master-b
+      - --rpc_port=50051
+      - --simple_ha_replication_port=50061
+      - --metrics_port=9004
+      - --enable_ha=true
+      - --ha_backend_type=etcd
+      - --ha_backend_connstring=etcd:2379
+      - --etcd_endpoints=etcd:2379
+      - --cluster_id=myria_kv_demo
+      - --default_kv_lease_ttl=5000
+      - --enable_offload=true
+      - --enable_http_metadata_server=false
+      - --enable_snapshot=false
+      - --enable_snapshot_restore=false
+    ports:
+      - "9004:9004"
+    depends_on:
+      - etcd
+    networks:
+      - myria-kv
+
+  client:
+    image: ${MYRIA_KV_IMAGE:-myria-kv:local}
+    container_name: myria-kv-client
+    environment:
+      - LD_LIBRARY_PATH=/usr/local/lib:/usr/local/cuda/lib64:/usr/local/cuda/lib64/stubs
+    security_opt:
+      - seccomp=unconfined
+    ulimits:
+      memlock: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    shm_size: 2g
+    entrypoint: ["mooncake_client"]
+    command:
+      - --master_server_address=etcd://etcd:2379
+      - --cluster_id=myria_kv_demo
+      - --host=client
+      - --port=50052
+      - --protocol=tcp
+      - --global_segment_size=1GB
+      - --local_engine_path=/var/lib/myria-kv/ssd
+      - --local_engine_capacity_gb=4
+      - --read_coalesce=on
+      - --enable_http_server=true
+      - --http_port=9300
+    ports:
+      - "50052:50052"
+      - "9300:9300"
+    volumes:
+      - client-ssd:/var/lib/myria-kv/ssd
+    depends_on:
+      - etcd
+      - master-a
+      - master-b
+    networks:
+      - myria-kv
+
+  prometheus:
+    image: prom/prometheus:v2.54.0
+    container_name: myria-kv-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.compose.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - master-a
+      - master-b
+      - client
+    networks:
+      - myria-kv
+
+  grafana:
+    image: grafana/grafana-oss:11.0.0
+    container_name: myria-kv-grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - myria-kv
+
+volumes:
+  etcd-data:
+  client-ssd:
+  grafana-data:
+
+networks:
+  myria-kv:
+    driver: bridge

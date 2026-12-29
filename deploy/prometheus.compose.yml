@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: 'myria-kv-masters'
+    static_configs:
+      - targets: ['master-a:9003', 'master-b:9004']
+
+  - job_name: 'myria-kv-client'
+    static_configs:
+      - targets: ['client:9300']

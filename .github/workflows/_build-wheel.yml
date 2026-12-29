@@ -1,0 +1,336 @@
+# Copyright 2026 Myria AI
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Reusable workflow that builds and smoke-tests a Myria-KV Python wheel
+# (matrixed over Python version) with Store v2 enabled (-DWITH_STORE_V2=ON).
+#
+# Runs on the host runner so we can reclaim ~25+ GB of disk space BEFORE
+# pulling large manylinux/CUDA builder images (preventing "no space left on
+# device" during job container initialization on standard GitHub runners).
+
+name: Build Myria-KV Wheel
+
+on:
+  workflow_call:
+    inputs:
+      variant:
+        description: "Package variant: non-cuda | cuda | cuda13"
+        type: string
+        default: non-cuda
+      architecture:
+        description: "Target architecture: x86_64 | arm64"
+        type: string
+        default: x86_64
+      python-versions:
+        description: "JSON array of Python versions"
+        type: string
+        default: '["3.12"]'
+      artifact-prefix:
+        description: "Artifact name prefix"
+        type: string
+        required: true
+      version-override:
+        description: "Optional version override (e.g. 0.0.0.dev0 for CI)"
+        type: string
+        default: ''
+
+jobs:
+  build:
+    runs-on: ${{ inputs.architecture == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    permissions:
+      contents: read
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ${{ fromJSON(inputs.python-versions) }}
+    env:
+      BUILD_ARCHITECTURE: ${{ inputs.architecture }}
+      BUILD_VARIANT: ${{ inputs.variant }}
+      PYTHON_VERSION: ${{ matrix.python-version }}
+      VERSION_OVERRIDE: ${{ inputs.version-override }}
+    steps:
+      - name: Free runner disk space & configure swap on low-RAM runners
+        run: |
+          sudo rm -rf -- \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/lib/android \
+            /usr/local/share/boost
+          sudo docker system prune -af || true
+          mem_mb=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo)
+          echo "Runner memory: ${mem_mb} MiB, CPUs: $(nproc)"
+          if [ "${mem_mb}" -lt 10000 ]; then
+            sudo systemctl stop systemd-oomd 2>/dev/null || true
+            if [ "$(swapon --show | wc -l)" -eq 0 ]; then
+              sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+              swapon --show
+            fi
+          fi
+          df -h
+
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Configure build profile & container image
+        shell: bash
+        run: |
+          case "$BUILD_VARIANT:$BUILD_ARCHITECTURE" in
+            non-cuda:x86_64)
+              image='quay.io/pypa/manylinux_2_28_x86_64'
+              variant_flag=NON_CUDA_BUILD
+              build_nvlink=false
+              cmake_args='-DBUILD_UNIT_TESTS=OFF -DBUILD_BENCHMARK=OFF -DENABLE_DEBUG_SYMBOLS=OFF -DUSE_HTTP=ON -DUSE_ETCD=ON -DUSE_CUDA=OFF -DWITH_STORE_V2=ON -DWITH_EP=OFF -DSTORE_USE_ETCD=ON -DWITH_STORE_RUST=OFF -DCMAKE_BUILD_TYPE=Release'
+              ;;
+            cuda:x86_64)
+              image='pytorch/manylinux2_28-builder:cuda12.8'
+              variant_flag=''
+              build_nvlink=true
+              cmake_args='-DBUILD_UNIT_TESTS=OFF -DBUILD_BENCHMARK=OFF -DENABLE_DEBUG_SYMBOLS=OFF -DUSE_HTTP=ON -DUSE_ETCD=ON -DUSE_CUDA=ON -DUSE_INTRA_NVLINK=ON -DWITH_STORE_V2=ON -DWITH_EP=OFF -DSTORE_USE_ETCD=ON -DWITH_STORE_RUST=OFF -DCMAKE_BUILD_TYPE=Release'
+              ;;
+            cuda13:x86_64)
+              image='pytorch/manylinux2_28-builder:cuda13.0'
+              variant_flag=CU13_BUILD
+              build_nvlink=true
+              cmake_args='-DBUILD_UNIT_TESTS=OFF -DBUILD_BENCHMARK=OFF -DENABLE_DEBUG_SYMBOLS=OFF -DUSE_HTTP=ON -DUSE_ETCD=ON -DUSE_CUDA=ON -DUSE_INTRA_NVLINK=ON -DWITH_STORE_V2=ON -DWITH_EP=OFF -DSTORE_USE_ETCD=ON -DWITH_STORE_RUST=OFF -DCMAKE_BUILD_TYPE=Release'
+              ;;
+            non-cuda:arm64)
+              image='quay.io/pypa/manylinux_2_28_aarch64'
+              variant_flag=NON_CUDA_BUILD
+              build_nvlink=false
+              cmake_args='-DBUILD_UNIT_TESTS=OFF -DBUILD_BENCHMARK=OFF -DENABLE_DEBUG_SYMBOLS=OFF -DUSE_HTTP=ON -DUSE_ETCD=ON -DUSE_CUDA=OFF -DWITH_STORE_V2=ON -DWITH_EP=OFF -DSTORE_USE_ETCD=ON -DWITH_STORE_RUST=OFF -DCMAKE_BUILD_TYPE=Release'
+              ;;
+            cuda:arm64)
+              image='pytorch/manylinuxaarch64-builder:cuda12.8'
+              variant_flag=''
+              build_nvlink=false
+              cmake_args='-DBUILD_UNIT_TESTS=OFF -DBUILD_BENCHMARK=OFF -DENABLE_DEBUG_SYMBOLS=OFF -DUSE_HTTP=ON -DUSE_ETCD=ON -DUSE_CUDA=ON -DUSE_MNNVL=ON -DWITH_STORE_V2=ON -DWITH_EP=OFF -DSTORE_USE_ETCD=ON -DWITH_STORE_RUST=OFF -DCMAKE_BUILD_TYPE=Release'
+              ;;
+            cuda13:arm64)
+              image='pytorch/manylinuxaarch64-builder:cuda13.0'
+              variant_flag=CU13_BUILD
+              build_nvlink=false
+              cmake_args='-DBUILD_UNIT_TESTS=OFF -DBUILD_BENCHMARK=OFF -DENABLE_DEBUG_SYMBOLS=OFF -DUSE_HTTP=ON -DUSE_ETCD=ON -DUSE_CUDA=ON -DUSE_MNNVL=ON -DWITH_STORE_V2=ON -DWITH_EP=OFF -DSTORE_USE_ETCD=ON -DWITH_STORE_RUST=OFF -DCMAKE_BUILD_TYPE=Release'
+              ;;
+            *)
+              echo "::error::Unsupported wheel profile: $BUILD_VARIANT/$BUILD_ARCHITECTURE"
+              exit 1
+              ;;
+          esac
+
+          if [ -n "$VERSION_OVERRIDE" ]; then
+            ver="$VERSION_OVERRIDE"
+          else
+            ver="${GITHUB_REF_NAME#v}"
+          fi
+          pytag=$(echo "$PYTHON_VERSION" | tr -d '.')
+
+          {
+            echo "CONTAINER_IMAGE=$image"
+            echo "VARIANT_FLAG=$variant_flag"
+            echo "BUILD_NVLINK_ALLOCATOR=$build_nvlink"
+            echo "CMAKE_ARGS=$cmake_args"
+            echo "VERSION=$ver"
+            echo "PYTAG=$pytag"
+          } >> "$GITHUB_ENV"
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-wheel-${{ inputs.variant }}-${{ inputs.architecture }}-${{ matrix.python-version }}-${{ hashFiles('CMakeLists.txt', 'mooncake-store/CMakeLists.txt', 'mooncake-store-v2/CMakeLists.txt') }}-${{ github.sha }}
+          restore-keys: |
+            ccache-wheel-${{ inputs.variant }}-${{ inputs.architecture }}-${{ matrix.python-version }}-${{ hashFiles('CMakeLists.txt', 'mooncake-store/CMakeLists.txt', 'mooncake-store-v2/CMakeLists.txt') }}-
+            ccache-wheel-${{ inputs.variant }}-${{ inputs.architecture }}-
+
+      - name: Pull manylinux builder image
+        run: |
+          docker pull "$CONTAINER_IMAGE"
+          df -h
+
+      - name: Build & smoke-test wheel inside manylinux_2_28 container
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/.ccache"
+          HOST_UID=$(id -u)
+          HOST_GID=$(id -g)
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -w /workspace \
+            -e CI=true \
+            -e HOST_UID="${HOST_UID}" \
+            -e HOST_GID="${HOST_GID}" \
+            -e CCACHE_DIR=/workspace/.ccache \
+            -e CCACHE_MAXSIZE=5G \
+            -e BUILD_VARIANT="${BUILD_VARIANT}" \
+            -e BUILD_ARCHITECTURE="${BUILD_ARCHITECTURE}" \
+            -e VARIANT_FLAG="${VARIANT_FLAG}" \
+            -e BUILD_NVLINK_ALLOCATOR="${BUILD_NVLINK_ALLOCATOR}" \
+            -e CMAKE_ARGS="${CMAKE_ARGS}" \
+            -e VERSION="${VERSION}" \
+            -e VERSION_OVERRIDE="${VERSION_OVERRIDE}" \
+            -e PYTHON_VERSION="${PYTHON_VERSION}" \
+            -e PYTAG="${PYTAG}" \
+            "${CONTAINER_IMAGE}" \
+            bash -euo pipefail -c '
+              git config --global --add safe.directory "*"
+
+              if [ -n "${VERSION_OVERRIDE}" ]; then
+                sed -i "s/^version = .*/version = \"${VERSION}\"/" mooncake-wheel/pyproject.toml
+                sed -i "s/^version = .*/version = \"${VERSION}\"/" pyproject.toml
+                echo "Patched pyproject.toml version to: ${VERSION}"
+              fi
+
+              PYBIN="/opt/python/cp${PYTAG}-cp${PYTAG}/bin"
+              export PATH="${PYBIN}:/usr/local/go/bin:${PATH}"
+              "${PYBIN}/pip" install --quiet "cmake<4" ninja setuptools wheel build auditwheel
+
+              bash dependencies.sh -y
+              yum install -y ccache || true
+              g++ --version
+
+              ccache_args=()
+              if command -v ccache >/dev/null 2>&1; then
+                ccache_args=(
+                  -DCMAKE_C_COMPILER_LAUNCHER=ccache
+                  -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+                )
+              fi
+
+              mkdir -p build
+              # shellcheck disable=SC2086
+              cmake -S . -B build -G Ninja ${CMAKE_ARGS} "${ccache_args[@]}" \
+                -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+                -DPython3_EXECUTABLE="$(which python3)"
+
+              for dir in /usr/local/cuda/lib64/stubs /usr/local/cuda/targets/*/lib/stubs; do
+                [ -d "$dir" ] && export LIBRARY_PATH="$dir:${LIBRARY_PATH:-}"
+              done
+              [ -d /usr/local/cuda ] && export CUDA_HOME=/usr/local/cuda
+
+              cpus=$(nproc 2>/dev/null || echo 2)
+              mem_mb=$(awk "/MemTotal:/ {print int(\$2/1024)}" /proc/meminfo 2>/dev/null || echo 8192)
+              mem_jobs=$(( mem_mb / 3000 ))
+              [ "${mem_jobs}" -lt 1 ] && mem_jobs=1
+              build_jobs=$(( mem_jobs < cpus ? mem_jobs : cpus ))
+              echo "Building wheel with -j${build_jobs} (cpus=${cpus}, mem=${mem_mb} MiB)"
+              cmake --build build -j"${build_jobs}"
+              cmake --install build
+
+              if [ "${BUILD_NVLINK_ALLOCATOR}" = "true" ]; then
+                export PATH="/usr/local/nvidia/bin:/usr/local/nvidia/lib64:${PATH}"
+                if [ -d /usr/local/cuda/lib64/stubs ]; then
+                  export LD_LIBRARY_PATH="/usr/local/cuda/lib64/stubs:${LD_LIBRARY_PATH:-}"
+                  export LIBRARY_PATH="/usr/local/cuda/lib64/stubs:${LIBRARY_PATH:-}"
+                fi
+                mkdir -p build/mooncake-transfer-engine/nvlink-allocator
+                (cd mooncake-transfer-engine/nvlink-allocator && \
+                  bash build.sh ../../build/mooncake-transfer-engine/nvlink-allocator/)
+              fi
+
+              if command -v ccache >/dev/null 2>&1; then
+                ccache -s || true
+              fi
+
+              export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}:/usr/local/lib"
+              variant=()
+              [ -n "${VARIANT_FLAG}" ] && variant=("${VARIANT_FLAG}=1")
+              env "${variant[@]}" \
+                PYTHON_VERSION="${PYTHON_VERSION}" \
+                OUTPUT_DIR="dist-py${PYTAG}" \
+                ./scripts/build_wheel.sh
+
+              # Smoke test repaired wheel
+              smoke_venv=$(mktemp -d)
+              python3 -m venv "${smoke_venv}"
+              "${smoke_venv}/bin/python" -m pip install --no-deps \
+                mooncake-wheel/dist-py${PYTAG}/*.whl
+
+              if [ "${VARIANT_FLAG:-}" = "NON_CUDA_BUILD" ]; then
+                site_packages=$("${smoke_venv}/bin/python" -c \
+                  "import sysconfig; print(sysconfig.get_paths()[\"purelib\"])")
+                cuda_dependency_found=false
+                for package_path in "${site_packages}"/mooncake* "${site_packages}"/myria_kv*; do
+                  [ -e "${package_path}" ] || continue
+                  while IFS= read -r -d "" file; do
+                    cuda_dependencies=$(readelf -d "${file}" 2>/dev/null | grep -E \
+                      "Shared library: \[(libcuda|libcudart|libcublas|libcufft|libcurand|libcusolver|libcusparse|libcufile|libcupti|libnvrtc|libnvJitLink|libnvToolsExt|libnvfatbin|libnvidia|libnccl)\.so" || true)
+                    if [ -n "${cuda_dependencies}" ]; then
+                      echo "::error file=${file}::Non-CUDA wheel artifact depends on CUDA"
+                      echo "${cuda_dependencies}"
+                      cuda_dependency_found=true
+                    fi
+                  done < <(find "${package_path}" -type f -print0)
+                done
+                if [ "${cuda_dependency_found}" = true ]; then
+                  exit 1
+                fi
+              fi
+
+              export LD_LIBRARY_PATH="/usr/local/lib:${LD_LIBRARY_PATH:-}"
+              for dir in /usr/local/cuda/lib64 \
+                         /usr/local/cuda/lib64/stubs \
+                         /usr/local/cuda/targets/*/lib \
+                         /usr/local/cuda/targets/*/lib/stubs; do
+                [ -d "$dir" ] && export LD_LIBRARY_PATH="$dir:$LD_LIBRARY_PATH"
+              done
+
+              if [ "${VARIANT_FLAG:-}" != "NON_CUDA_BUILD" ]; then
+                cuda_stub=
+                for candidate in /usr/local/cuda/lib64/stubs/libcuda.so \
+                                 /usr/local/cuda/targets/*/lib/stubs/libcuda.so; do
+                  if [ -f "$candidate" ]; then
+                    cuda_stub="$candidate"
+                    break
+                  fi
+                done
+                if [ -n "$cuda_stub" ]; then
+                  ln -s "$cuda_stub" "${smoke_venv}/libcuda.so.1"
+                  export LD_LIBRARY_PATH="${smoke_venv}:${LD_LIBRARY_PATH}"
+                fi
+              fi
+
+              "${smoke_venv}/bin/mooncake_master" --version
+              "${smoke_venv}/bin/mooncake_client" --version
+              "${smoke_venv}/bin/mooncake_memory_engine_v2" --version
+              "${smoke_venv}/bin/mooncake_vnode_table" --version
+              "${smoke_venv}/bin/python" -c "
+          import ctypes, glob, pathlib, zipfile, mooncake
+          pkg = pathlib.Path(mooncake.__file__).resolve().parent
+          so = pkg / \"libmooncake_master_router.so\"
+          assert so.is_file(), f\"missing {so}\"
+          ctypes.CDLL(str(so))
+          print(\"Loaded\", so)
+          whls = glob.glob(\"mooncake-wheel/dist-py${PYTAG}/*.whl\")
+          assert whls, \"no wheel found for license check\"
+          with zipfile.ZipFile(whls[0]) as zf:
+              names = zf.namelist()
+          for req in (\"LICENSE-APACHE\", \"NOTICE\"):
+              assert any(
+                  \".dist-info/\" in n and n.rsplit(\"/\", 1)[-1] == req for n in names
+              ), f\"missing {req} in wheel metadata: {whls[0]}\"
+          print(\"Verified Apache-2.0 LICENSE-APACHE & NOTICE in\", whls[0])
+          "
+              chown -R "${HOST_UID}:${HOST_GID}" "mooncake-wheel/dist-py${PYTAG}" /workspace/.ccache || \
+                chmod -R a+rwX "mooncake-wheel/dist-py${PYTAG}" /workspace/.ccache
+            '
+
+      - name: Upload Python wheel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact-prefix }}-py${{ env.PYTAG }}
+          path: mooncake-wheel/dist-py${{ env.PYTAG }}/*.whl

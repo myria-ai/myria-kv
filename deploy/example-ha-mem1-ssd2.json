@@ -1,0 +1,42 @@
+{
+  "mooncake_client": {
+    "env": {},
+    "startup_args": {
+      "protocol": "rdma",
+      "enable_http_server": "true",
+      "http_port": 9390,
+      "global_segment_size": "128GB",
+      "local_engine_capacity_gb": 2048,
+      "local_engine_eviction_order": "lru",
+      "offload_heartbeat_s": 2,
+      "read_coalesce": "on"
+    }
+  },
+  "mooncake_master": {
+    "env": {},
+    "startup_args": {
+      "enable_ha": "true",
+      "enable_simple_ha": "true",
+      "simple_ha_replication_port": 50061,
+      "simple_ha_wal_slots": 31457280,
+      "enable_snapshot": "false",
+      "enable_snapshot_restore": "false",
+      "enable_oplog": "false",
+      "enable_http_metadata_server": "false",
+      "rpc_thread_num": 32,
+      "client_ttl": 300,
+      "enable_offload": "true",
+      "offload_on_evict": "false",
+      "offload_force_evict": "false",
+      "metadata_expected_keys": 100000000,
+      "skip_offload_key_suffixes": "_swa,_swa_k,_swa_v",
+      "allocation_strategy": "random",
+      "cross_host_replica_mode": "mem1_ssd2",
+      "eviction_high_watermark_ratio": 0.8,
+      "eviction_ratio": 0.1,
+      "offloading_queue_limit": 200000,
+      "offload_cap_ratio": 1,
+      "logtostderr": "true"
+    }
+  }
+}

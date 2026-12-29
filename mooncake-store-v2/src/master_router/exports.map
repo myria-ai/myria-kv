@@ -1,0 +1,7 @@
+/* libmooncake_master_router.so exports its C ABI only. */
+{
+  global:
+    master_router_*;
+  local:
+    *;
+};
