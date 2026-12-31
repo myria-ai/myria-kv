@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" width="1120" height="620" role="img" aria-label="Myria-KV Distributed KV Cache Architecture: Master Control Plane on the left, Inference Engine layer on the upper right, and Storage Nodes (DRAM + NVMe SSD) on the lower right">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 18px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 12px; font-weight: 400; }
+
+    .zone-ctrl { fill: #f3f9f7; stroke: #0d6b5f; stroke-width: 1.5; }
+    .zone-inf { fill: #f4f7fc; stroke: #2f5b8f; stroke-width: 1.5; }
+    .zone-store { fill: #fdf8f2; stroke: #c26316; stroke-width: 1.5; }
+    .zone-legend { fill: #f9faf9; stroke: #d4dcd8; stroke-width: 1; }
+
+    .zone-hd-ctrl { fill: #0d6b5f; font-size: 13px; font-weight: 700; letter-spacing: 0.2px; }
+    .zone-hd-inf { fill: #244a75; font-size: 13px; font-weight: 700; letter-spacing: 0.2px; }
+    .zone-hd-store { fill: #a44f0d; font-size: 13px; font-weight: 700; letter-spacing: 0.2px; }
+
+    .card { fill: #ffffff; stroke: #c5d1cc; stroke-width: 1.1; }
+    .card-ctrl { fill: #ffffff; stroke: #7db4a9; stroke-width: 1.1; }
+    .card-ctrl-accent { fill: #e1f1ec; stroke: #0d6b5f; stroke-width: 1.1; }
+    .card-inf { fill: #ffffff; stroke: #8aa8cc; stroke-width: 1.1; }
+    .card-node { fill: #ffffff; stroke: #d8a679; stroke-width: 1.3; }
+    .card-node-bg { fill: #f9efe5; stroke: #e3be9b; stroke-width: 1; }
+    .card-rc { fill: #fff5eb; stroke: #d4823d; stroke-width: 1.1; }
+    .card-mr { fill: #edf6f3; stroke: #5a9e91; stroke-width: 1.1; }
+    .card-dram { fill: #eef4fb; stroke: #5882b5; stroke-width: 1.1; }
+    .card-ssd { fill: #f6f1fb; stroke: #7c5fa8; stroke-width: 1.1; }
+    .pill { fill: #e6f2ee; stroke: #9bc5bb; stroke-width: 0.9; }
+
+    .h3 { fill: #17231f; font-size: 13px; font-weight: 700; }
+    .h4 { fill: #17231f; font-size: 12px; font-weight: 700; }
+    .desc { fill: #53635d; font-size: 10.5px; }
+    .desc-sm { fill: #53635d; font-size: 9.8px; }
+    .pill-txt { fill: #0b574d; font-size: 10px; font-weight: 600; }
+    .edge-ctrl { fill: #0d6b5f; font-size: 10px; font-weight: 600; }
+    .edge-ipc { fill: #244a75; font-size: 10px; font-weight: 600; }
+    .edge-data { fill: #a44f0d; font-size: 10px; font-weight: 600; }
+
+    .line-ctrl { stroke: #0d6b5f; stroke-width: 1.6; stroke-dasharray: 5,3.5; fill: none; }
+    .line-ipc { stroke: #2f5b8f; stroke-width: 1.7; fill: none; }
+    .line-data { stroke: #c26316; stroke-width: 2.0; fill: none; }
+    .line-int { stroke: #6a7a74; stroke-width: 1.3; fill: none; }
+  </style>
+
+  <defs>
+    <marker id="arr-ctrl" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#0d6b5f"/>
+    </marker>
+    <marker id="arr-ipc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#2f5b8f"/>
+    </marker>
+    <marker id="arr-data" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#c26316"/>
+    </marker>
+    <marker id="arr-int" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#6a7a74"/>
+    </marker>
+  </defs>
+
+  <rect x="2" y="2" width="1116" height="616" rx="14" class="canvas"/>
+
+  <text x="26" y="31" class="title">Myria-KV System Architecture</text>
+  <text x="1096" y="31" text-anchor="end" class="subtitle">Master Control Plane (Left)  ·  Inference Layer (Upper Right)  ·  Storage Nodes (Lower Right)</text>
+
+  <!-- LEFT COLUMN: CONTROL PLANE -->
+  <rect x="20" y="52" width="304" height="392" rx="12" class="zone-ctrl"/>
+  <text x="36" y="76" class="zone-hd-ctrl">Control Plane · Multi-Cluster Simple HA</text>
+
+  <rect x="36" y="92" width="272" height="68" rx="8" class="card-ctrl-accent"/>
+  <text x="172" y="114" text-anchor="middle" class="h3">Root etcd &amp; Per-Cluster etcd</text>
+  <text x="172" y="132" text-anchor="middle" class="desc">4096-Vnode Table · Candidates · Presence</text>
+  <text x="172" y="148" text-anchor="middle" class="desc">Leader Election · Zero-Migration Elasticity</text>
+
+  <rect x="36" y="176" width="272" height="64" rx="8" class="card-ctrl"/>
+  <text x="50" y="196" class="h4">Master Cluster 1 (Simple HA)</text>
+  <rect x="50" y="205" width="108" height="25" rx="5" class="pill"/>
+  <text x="104" y="221" text-anchor="middle" class="pill-txt">Leader (Active)</text>
+  <path d="M161 217.5 H187" class="line-ctrl" marker-start="url(#arr-ctrl)" marker-end="url(#arr-ctrl)"/>
+  <rect x="190" y="205" width="104" height="25" rx="5" class="card"/>
+  <text x="242" y="221" text-anchor="middle" class="desc-sm">Standby (Hot)</text>
+
+  <rect x="36" y="252" width="272" height="64" rx="8" class="card-ctrl"/>
+  <text x="50" y="272" class="h4">Master Cluster 2 (Simple HA)</text>
+  <rect x="50" y="281" width="108" height="25" rx="5" class="pill"/>
+  <text x="104" y="297" text-anchor="middle" class="pill-txt">Leader (Active)</text>
+  <path d="M161 293.5 H187" class="line-ctrl" marker-start="url(#arr-ctrl)" marker-end="url(#arr-ctrl)"/>
+  <rect x="190" y="281" width="104" height="25" rx="5" class="card"/>
+  <text x="242" y="297" text-anchor="middle" class="desc-sm">Standby (Hot)</text>
+
+  <rect x="36" y="328" width="272" height="34" rx="8" class="card-ctrl" stroke-dasharray="4,3"/>
+  <text x="172" y="349" text-anchor="middle" class="desc">···  Master Cluster M  (Scale-Out · M=1 Compatible)</text>
+
+  <rect x="36" y="374" width="272" height="56" rx="8" class="card"/>
+  <text x="172" y="393" text-anchor="middle" class="pill-txt">Inline Metadata (-75%+) · Cross-Shard Lease-LRU</text>
+  <text x="172" y="409" text-anchor="middle" class="desc-sm">Zero-Disk Write Path · Dual-Pool Sync &amp; Long-Poll</text>
+  <text x="172" y="423" text-anchor="middle" class="desc-sm">4-State Lifecycle · Replication &amp; Bucket-Level EC</text>
+
+  <!-- LEGEND -->
+  <rect x="20" y="468" width="304" height="128" rx="10" class="zone-legend"/>
+  <text x="36" y="491" class="h4">Data &amp; Control Flow Legend</text>
+
+  <line x1="34" y1="514" x2="70" y2="514" class="line-ctrl" marker-end="url(#arr-ctrl)"/>
+  <text x="80" y="518" class="desc-sm">Control / Metadata (RPC · Watch · Lease)</text>
+
+  <line x1="34" y1="544" x2="70" y2="544" class="line-ipc" marker-start="url(#arr-ipc)" marker-end="url(#arr-ipc)"/>
+  <text x="80" y="548" class="desc-sm">Local Zero-Copy IPC (SHM · memfd · io_uring)</text>
+
+  <line x1="34" y1="574" x2="70" y2="574" class="line-data" marker-start="url(#arr-data)" marker-end="url(#arr-data)"/>
+  <text x="80" y="578" class="desc-sm">High-Speed Data Plane (RDMA / TCP · Push · EC)</text>
+
+  <!-- RIGHT UPPER: INFERENCE LAYER -->
+  <rect x="424" y="52" width="676" height="142" rx="12" class="zone-inf"/>
+  <text x="442" y="76" class="zone-hd-inf">Inference Engine Layer · Compute Nodes (SGLang / vLLM)</text>
+
+  <rect x="442" y="92" width="236" height="84" rx="8" class="card-inf"/>
+  <text x="560" y="114" text-anchor="middle" class="h3">Cache-Aware Gateway</text>
+  <text x="560" y="133" text-anchor="middle" class="desc">Standalone Zero-Dep C Shared Library</text>
+  <text x="560" y="150" text-anchor="middle" class="desc">Cluster-Wide Cache View · No Proxy Hop</text>
+  <text x="560" y="165" text-anchor="middle" class="desc-sm">Decouples Cache Affinity &amp; Load Balancing</text>
+
+  <rect x="698" y="92" width="384" height="84" rx="8" class="card-inf"/>
+  <text x="890" y="114" text-anchor="middle" class="h3">Inference Workers</text>
+  <text x="890" y="133" text-anchor="middle" class="desc">Prefill / Decode · Concurrent TP / MLA Ranks</text>
+  <text x="890" y="150" text-anchor="middle" class="desc">Drop-in <tspan class="mono">import mooncake</tspan> &amp; Shared-Memory IPC</text>
+  <text x="890" y="165" text-anchor="middle" class="desc-sm">Zero Engine Rewrite for SGLang HiCache &amp; vLLM</text>
+
+  <!-- RIGHT LOWER: STORAGE NODES -->
+  <rect x="424" y="246" width="676" height="350" rx="12" class="zone-store"/>
+  <text x="442" y="270" class="zone-hd-store">Storage Nodes · DRAM + NVMe SSD Pool</text>
+
+  <rect x="442" y="286" width="380" height="292" rx="10" class="card-node"/>
+  <text x="456" y="308" class="h3">Storage Node 1 (Decoupled 3-Module Data Plane)</text>
+
+  <rect x="456" y="320" width="130" height="68" rx="7" class="card-mr"/>
+  <text x="521" y="340" text-anchor="middle" class="h4">Embedded Routing</text>
+  <text x="521" y="357" text-anchor="middle" class="desc-sm">4096-Vnode Ring</text>
+  <text x="521" y="372" text-anchor="middle" class="desc-sm">Transition Fallback</text>
+
+  <path d="M586 354 H604" class="line-int" marker-start="url(#arr-int)" marker-end="url(#arr-int)"/>
+
+  <rect x="606" y="320" width="202" height="68" rx="7" class="card-rc"/>
+  <text x="707" y="339" text-anchor="middle" class="h4">Real Client (C++20 Async)</text>
+  <text x="707" y="356" text-anchor="middle" class="desc-sm">SSD Read Coalescing · Safe Push</text>
+  <text x="707" y="371" text-anchor="middle" class="desc-sm">Dual Breakers · Lightweight Threads</text>
+
+  <path d="M648 388 V414" class="line-ipc" marker-start="url(#arr-ipc)" marker-end="url(#arr-ipc)"/>
+  <text x="658" y="405" class="edge-ipc">memfd Zero-Copy</text>
+
+  <rect x="456" y="416" width="352" height="62" rx="7" class="card-dram"/>
+  <text x="470" y="436" class="h4">Memory Engine · DRAM Tier</text>
+  <text x="470" y="453" class="desc-sm">In-Process or Persistent Sidecar Process</text>
+  <text x="470" y="468" class="desc-sm">NUMA Multi-memfd · Survives Restarts · RDMA Target</text>
+
+  <path d="M566 478 V502" class="line-int" marker-start="url(#arr-int)" marker-end="url(#arr-int)"/>
+  <text x="576" y="494" class="desc-sm">Async Offload / Read-Through</text>
+
+  <rect x="456" y="504" width="352" height="62" rx="7" class="card-ssd"/>
+  <text x="470" y="524" class="h4">Local Engine · NVMe SSD Tier</text>
+  <text x="470" y="541" class="desc-sm">Zero-Copy <tspan class="mono">io_uring</tspan> · Sharded Staggered Index</text>
+  <text x="470" y="556" class="desc-sm">Weighted Disk Scheduler (16:4:1) · Cross-Tier LRU</text>
+
+  <rect x="918" y="294" width="170" height="292" rx="10" class="card-node-bg"/>
+  <rect x="910" y="286" width="170" height="292" rx="10" class="card-node"/>
+  <text x="922" y="308" class="h3">Nodes 2 ··· N</text>
+
+  <rect x="924" y="320" width="142" height="68" rx="7" class="card-rc"/>
+  <text x="995" y="343" text-anchor="middle" class="h4">Real Client</text>
+  <text x="995" y="360" text-anchor="middle" class="desc-sm">+ Embedded Routing</text>
+  <text x="995" y="375" text-anchor="middle" class="desc-sm">C++20 Async</text>
+
+  <path d="M995 388 V414" class="line-ipc" marker-start="url(#arr-ipc)" marker-end="url(#arr-ipc)"/>
+
+  <rect x="924" y="416" width="142" height="62" rx="7" class="card-dram"/>
+  <text x="995" y="440" text-anchor="middle" class="h4">Memory Engine</text>
+  <text x="995" y="457" text-anchor="middle" class="desc-sm">DRAM Pool</text>
+  <text x="995" y="471" text-anchor="middle" class="desc-sm">RDMA Target</text>
+
+  <path d="M995 478 V502" class="line-int" marker-start="url(#arr-int)" marker-end="url(#arr-int)"/>
+
+  <rect x="924" y="504" width="142" height="62" rx="7" class="card-ssd"/>
+  <text x="995" y="528" text-anchor="middle" class="h4">Local Engine</text>
+  <text x="995" y="545" text-anchor="middle" class="desc-sm">NVMe SSD Pool</text>
+  <text x="995" y="559" text-anchor="middle" class="desc-sm">io_uring · EC</text>
+
+  <!-- CROSS-ZONE ARROWS -->
+  <path d="M324 126 H440" class="line-ctrl" marker-end="url(#arr-ctrl)"/>
+  <text x="374" y="117" text-anchor="middle" class="edge-ctrl">HTTP Watch</text>
+  <text x="374" y="142" text-anchor="middle" class="desc-sm">Vnode Table</text>
+
+  <path d="M324 354 H440" class="line-ctrl" marker-start="url(#arr-ctrl)" marker-end="url(#arr-ctrl)"/>
+  <text x="374" y="343" text-anchor="middle" class="edge-ctrl">Metadata RPC</text>
+  <text x="374" y="370" text-anchor="middle" class="desc-sm">Lease · Heartbeat</text>
+  <text x="374" y="384" text-anchor="middle" class="desc-sm">EC / Replica Plan</text>
+
+  <path d="M784 176 V318" class="line-ipc" marker-start="url(#arr-ipc)" marker-end="url(#arr-ipc)"/>
+  <text x="794" y="216" class="edge-ipc">IPC / Shared Memory</text>
+  <text x="794" y="230" class="desc-sm">Put · Get · Read Coalescing</text>
+
+  <path d="M1038 176 V318" class="line-ipc" marker-start="url(#arr-ipc)" marker-end="url(#arr-ipc)"/>
+  <text x="1030" y="222" text-anchor="end" class="edge-ipc">IPC / SHM</text>
+
+  <path d="M810 447 H922" class="line-data" marker-start="url(#arr-data)" marker-end="url(#arr-data)"/>
+  <text x="866" y="438" text-anchor="middle" class="edge-data">RDMA / TCP</text>
+  <text x="866" y="462" text-anchor="middle" class="desc-sm">Remote DRAM</text>
+
+  <path d="M810 535 H922" class="line-data" marker-start="url(#arr-data)" marker-end="url(#arr-data)"/>
+  <text x="866" y="526" text-anchor="middle" class="edge-data">Push · EC</text>
+  <text x="866" y="550" text-anchor="middle" class="desc-sm">Replication / Decode</text>
+</svg>

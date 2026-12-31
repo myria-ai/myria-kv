@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 358" width="820" height="358" role="img" aria-label="SGLang 与 Myria-KV 协同的跨进程端到端零拷贝读写路径图">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .zone-sg { fill: #f4f7fc; stroke: #2f5b8f; stroke-width: 1.5; }
+    .zone-rc { fill: #fff8f0; stroke: #c26316; stroke-width: 1.5; }
+    .zone-rt { fill: #f3f9f7; stroke: #7db4a9; stroke-width: 1.4; }
+    .card { fill: #ffffff; stroke: #c5d1cc; stroke-width: 1.1; }
+    .shm-box { fill: #e3eefb; stroke: #2f5b8f; stroke-width: 1.5; }
+
+    .lane-w { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.3; }
+    .lane-r { fill: #eef4fb; stroke: #2f5b8f; stroke-width: 1.3; }
+    .lane-rs { fill: #fff5e6; stroke: #c26316; stroke-width: 1.3; }
+    .lane-ls { fill: #f6f1fb; stroke: #7c5fa8; stroke-width: 1.3; }
+    .foot { fill: #f7faf9; stroke: #cfd9d5; stroke-width: 1.1; }
+
+    .zhd { font-size: 12px; font-weight: 700; }
+    .h4 { fill: #15201c; font-size: 11px; font-weight: 700; }
+    .h4-c { fill: #15201c; font-size: 11.2px; font-weight: 700; text-anchor: middle; }
+    .desc { fill: #53635d; font-size: 9.7px; }
+    .desc-c { fill: #53635d; font-size: 9.7px; text-anchor: middle; }
+
+    .arr-ipc { stroke: #2f5b8f; stroke-width: 1.6; stroke-dasharray: 4,3; fill: none; }
+    .arr-dma { stroke: #0d6b5f; stroke-width: 2; fill: none; }
+    .elbl { font-size: 9.8px; font-weight: 600; text-anchor: middle; }
+  </style>
+
+  <defs>
+    <marker id="mb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2f5b8f"/></marker>
+    <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="356" rx="12" class="canvas"/>
+  <text x="22" y="28" class="title">与 SGLang 协同的端到端零拷贝读写通路</text>
+  <text x="22" y="45" class="subtitle">推理进程共享内存一次性映射并注册至 RDMA 网卡 · 跨进程控制面仅传偏移地址，数据由网卡 / NVMe DMA 直达</text>
+
+  <!-- Col 1: SGLang Worker Process -->
+  <rect x="18" y="62" width="184" height="236" rx="10" class="zone-sg"/>
+  <text x="32" y="83" class="zhd" fill="#244a75">① 推理进程（SGLang）</text>
+
+  <rect x="30" y="96" width="160" height="86" rx="8" class="shm-box"/>
+  <text x="110" y="118" class="h4-c" fill="#244a75">Host KV 共享内存池</text>
+  <text x="110" y="137" class="desc-c">启动时经本地 Socket</text>
+  <text x="110" y="152" class="desc-c">交出共享内存句柄</text>
+  <text x="110" y="168" class="desc-c" fill="#0a544a">数据落地即对推理可见</text>
+
+  <rect x="30" y="196" width="160" height="86" rx="8" class="card"/>
+  <text x="110" y="217" class="h4-c">批量读写请求</text>
+  <text x="110" y="236" class="desc-c">仅传递 Key 列表 +</text>
+  <text x="110" y="251" class="desc-c">内存偏移与长度</text>
+  <text x="110" y="268" class="desc-c" fill="#244a75">进程间零数据字节拷贝</text>
+
+  <!-- Col 2: Myria-KV Real Client -->
+  <rect x="260" y="62" width="176" height="236" rx="10" class="zone-rc"/>
+  <text x="274" y="83" class="zhd" fill="#a44f0d">② 存储客户端</text>
+
+  <rect x="272" y="96" width="152" height="86" rx="8" class="card"/>
+  <text x="348" y="118" class="h4-c" fill="#a44f0d">共享内存直接映射</text>
+  <text x="348" y="137" class="desc-c">直接注册为 RDMA 内存段</text>
+  <text x="348" y="152" class="desc-c">网卡与本地盘直接寻址</text>
+  <text x="348" y="168" class="desc-c" fill="#a44f0d">免去客户端中转拷贝</text>
+
+  <rect x="272" y="196" width="152" height="86" rx="8" class="card"/>
+  <text x="348" y="217" class="h4-c">数据面编排中枢</text>
+  <text x="348" y="236" class="desc-c">下发 RDMA 读写指令</text>
+  <text x="348" y="251" class="desc-c">或 io_uring 直读 NVMe</text>
+  <text x="348" y="268" class="desc-c">全程全异步无阻塞</text>
+
+  <!-- Col 3: Four Direct Data Paths -->
+  <rect x="478" y="62" width="324" height="236" rx="10" class="zone-rt"/>
+  <text x="492" y="83" class="zhd" fill="#0a544a">③ 四条零拷贝 / 最短直达通路</text>
+
+  <rect x="490" y="94" width="300" height="42" rx="7" class="lane-w"/>
+  <text x="502" y="111" class="h4" fill="#0a544a">跨机写 DRAM（零拷贝）</text>
+  <text x="502" y="127" class="desc">SGLang 共享内存 → 网卡 RDMA WRITE 直写远端内存段</text>
+
+  <rect x="490" y="144" width="300" height="42" rx="7" class="lane-r"/>
+  <text x="502" y="161" class="h4" fill="#244a75">跨机读 DRAM（零拷贝）</text>
+  <text x="502" y="177" class="desc">远端内存段 → 网卡 RDMA READ 直接落入 SGLang 内存</text>
+
+  <rect x="490" y="194" width="300" height="42" rx="7" class="lane-rs"/>
+  <text x="502" y="211" class="h4" fill="#a44f0d">读远端 SSD（Push 零中转拷贝）</text>
+  <text x="502" y="227" class="desc">对端盘直读固定区 → RDMA WRITE 直推 SGLang 内存</text>
+
+  <rect x="490" y="244" width="300" height="42" rx="7" class="lane-ls"/>
+  <text x="502" y="261" class="h4" fill="#5b3e8a">读本地 SSD（对齐零拷贝 / 预注册加速）</text>
+  <text x="502" y="277" class="desc">对齐页 io_uring 直读入 SGLang；非对齐走预注册对齐区</text>
+
+  <!-- Connectors -->
+  <path d="M 208,139 L 254,139" class="arr-dma" marker-end="url(#ma)" marker-start="url(#ma)"/>
+  <text x="231" y="130" class="elbl" fill="#0a544a">共享映射</text>
+
+  <path d="M 204,239 L 254,239" class="arr-ipc" marker-end="url(#mb)"/>
+  <text x="230" y="230" class="elbl" fill="#244a75">仅传偏移</text>
+
+  <path d="M 442,180 L 472,180" class="arr-dma" marker-end="url(#ma)" marker-start="url(#ma)"/>
+
+  <!-- Footer -->
+  <rect x="18" y="310" width="784" height="34" rx="7" class="foot"/>
+  <text x="410" y="331" class="desc-c" fill="#3b4a45">当副本落在本机内存段时，客户端同时持有两侧共享内存映射，自动跳过网卡回环改由线程池并行拷贝，避免挤占 PCIe 与网卡带宽</text>
+</svg>

@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 358" width="820" height="358" role="img" aria-label="End-to-End Zero-Copy Read/Write Path with SGLang">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .zone-sg { fill: #f4f7fc; stroke: #2f5b8f; stroke-width: 1.5; }
+    .zone-rc { fill: #fff8f0; stroke: #c26316; stroke-width: 1.5; }
+    .zone-rt { fill: #f3f9f7; stroke: #7db4a9; stroke-width: 1.4; }
+    .card { fill: #ffffff; stroke: #c5d1cc; stroke-width: 1.1; }
+    .shm-box { fill: #e3eefb; stroke: #2f5b8f; stroke-width: 1.5; }
+
+    .lane-w { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.3; }
+    .lane-r { fill: #eef4fb; stroke: #2f5b8f; stroke-width: 1.3; }
+    .lane-rs { fill: #fff5e6; stroke: #c26316; stroke-width: 1.3; }
+    .lane-ls { fill: #f6f1fb; stroke: #7c5fa8; stroke-width: 1.3; }
+    .foot { fill: #f7faf9; stroke: #cfd9d5; stroke-width: 1.1; }
+
+    .zhd { font-size: 11.6px; font-weight: 700; }
+    .h4 { fill: #15201c; font-size: 10.6px; font-weight: 700; }
+    .h4-c { fill: #15201c; font-size: 10.8px; font-weight: 700; text-anchor: middle; }
+    .desc { fill: #53635d; font-size: 9.3px; }
+    .desc-c { fill: #53635d; font-size: 9.3px; text-anchor: middle; }
+
+    .arr-ipc { stroke: #2f5b8f; stroke-width: 1.6; stroke-dasharray: 4,3; fill: none; }
+    .arr-dma { stroke: #0d6b5f; stroke-width: 2; fill: none; }
+    .elbl { font-size: 9.4px; font-weight: 600; text-anchor: middle; }
+  </style>
+
+  <defs>
+    <marker id="mb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2f5b8f"/></marker>
+    <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="356" rx="12" class="canvas"/>
+  <text x="22" y="28" class="title">End-to-End Zero-Copy Read &amp; Write Path with SGLang</text>
+  <text x="22" y="45" class="subtitle">Inference shared memory mapped once &amp; registered to RDMA NIC · Cross-process IPC carries offsets only; NIC / NVMe DMA directly</text>
+
+  <!-- Col 1 -->
+  <rect x="18" y="62" width="184" height="236" rx="10" class="zone-sg"/>
+  <text x="30" y="83" class="zhd" fill="#244a75">1. Inference (SGLang)</text>
+
+  <rect x="30" y="96" width="160" height="86" rx="8" class="shm-box"/>
+  <text x="110" y="118" class="h4-c" fill="#244a75">Host KV Shared Pool</text>
+  <text x="110" y="137" class="desc-c">Shares shm handle once</text>
+  <text x="110" y="152" class="desc-c">via Unix socket at startup</text>
+  <text x="110" y="168" class="desc-c" fill="#0a544a">Visible immediately on arrival</text>
+
+  <rect x="30" y="196" width="160" height="86" rx="8" class="card"/>
+  <text x="110" y="217" class="h4-c">Batch Put / Get IPC</text>
+  <text x="110" y="236" class="desc-c">Passes only keys +</text>
+  <text x="110" y="251" class="desc-c">offsets &amp; byte lengths</text>
+  <text x="110" y="268" class="desc-c" fill="#244a75">Zero cross-process byte copy</text>
+
+  <!-- Col 2 -->
+  <rect x="260" y="62" width="176" height="236" rx="10" class="zone-rc"/>
+  <text x="272" y="83" class="zhd" fill="#a44f0d">2. Storage Client</text>
+
+  <rect x="272" y="96" width="152" height="86" rx="8" class="card"/>
+  <text x="348" y="118" class="h4-c" fill="#a44f0d">Direct SHM Mapping</text>
+  <text x="348" y="137" class="desc-c">Registered as RDMA MR</text>
+  <text x="348" y="152" class="desc-c">NIC &amp; NVMe address directly</text>
+  <text x="348" y="168" class="desc-c" fill="#a44f0d">Zero client staging copy</text>
+
+  <rect x="272" y="196" width="152" height="86" rx="8" class="card"/>
+  <text x="348" y="217" class="h4-c">Async Data Orchestrator</text>
+  <text x="348" y="236" class="desc-c">Issues RDMA read/write</text>
+  <text x="348" y="251" class="desc-c">or io_uring NVMe DMA</text>
+  <text x="348" y="268" class="desc-c">Fully non-blocking C++20</text>
+
+  <!-- Col 3 -->
+  <rect x="478" y="62" width="324" height="236" rx="10" class="zone-rt"/>
+  <text x="490" y="83" class="zhd" fill="#0a544a">3. Four Zero-Copy / Shortest-Hop Paths</text>
+
+  <rect x="490" y="94" width="300" height="42" rx="7" class="lane-w"/>
+  <text x="502" y="111" class="h4" fill="#0a544a">Remote DRAM Write (Zero-Copy)</text>
+  <text x="502" y="127" class="desc">SGLang SHM → NIC RDMA WRITE straight to peer DRAM</text>
+
+  <rect x="490" y="144" width="300" height="42" rx="7" class="lane-r"/>
+  <text x="502" y="161" class="h4" fill="#244a75">Remote DRAM Read (Zero-Copy)</text>
+  <text x="502" y="177" class="desc">Peer DRAM → NIC RDMA READ directly into SGLang SHM</text>
+
+  <rect x="490" y="194" width="300" height="42" rx="7" class="lane-rs"/>
+  <text x="502" y="211" class="h4" fill="#a44f0d">Remote SSD Read (Push Zero-Staging)</text>
+  <text x="502" y="227" class="desc">Owner NVMe → fixed MR → RDMA WRITE into SGLang SHM</text>
+
+  <rect x="490" y="244" width="300" height="42" rx="7" class="lane-ls"/>
+  <text x="502" y="261" class="h4" fill="#5b3e8a">Local SSD Read (Aligned DMA / Registered Fast Path)</text>
+  <text x="502" y="277" class="desc">Aligned io_uring DMA into SHM; unaligned uses fixed buffer</text>
+
+  <!-- Connectors -->
+  <path d="M 208,139 L 254,139" class="arr-dma" marker-end="url(#ma)" marker-start="url(#ma)"/>
+  <text x="231" y="130" class="elbl" fill="#0a544a">SHM Map</text>
+
+  <path d="M 204,239 L 254,239" class="arr-ipc" marker-end="url(#mb)"/>
+  <text x="230" y="230" class="elbl" fill="#244a75">Offsets</text>
+
+  <path d="M 442,180 L 472,180" class="arr-dma" marker-end="url(#ma)" marker-start="url(#ma)"/>
+
+  <!-- Footer -->
+  <rect x="18" y="310" width="784" height="34" rx="7" class="foot"/>
+  <text x="410" y="331" class="desc-c" fill="#3b4a45">Local DRAM hits hold both shared mappings and bypass NIC loopback via parallel worker memcpy, saving PCIe &amp; NIC bandwidth</text>
+</svg>

@@ -5,6 +5,8 @@ Myria-KV is a production-hardened, distributed KV cache storage engine built on 
 :::{toctree}
 :maxdepth: 2
 
+architecture-deep-dive
+architecture-deep-dive-zh
 architecture
 quickstart-upgrade
 simple-ha

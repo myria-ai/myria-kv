@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 315" width="820" height="315" role="img" aria-label="Bucket-Level XOR Erasure Coding: Healthy Zero-Overhead Read vs Degraded Memory Decode">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .zone-ok { fill: #f3f9f7; stroke: #0d6b5f; stroke-width: 1.5; }
+    .zone-deg { fill: #fdf8f2; stroke: #c26316; stroke-width: 1.5; }
+    .card-ok { fill: #ffffff; stroke: #7db4a9; stroke-width: 1.2; }
+    .card-deg { fill: #ffffff; stroke: #d8a679; stroke-width: 1.2; }
+    .node-down { fill: #fdf0ea; stroke: #c24c16; stroke-width: 1.3; stroke-dasharray: 4,2; }
+    .node-xor { fill: #fff3e6; stroke: #c26316; stroke-width: 1.6; }
+
+    .zhd-ok { fill: #0a544a; font-size: 11.8px; font-weight: 700; }
+    .zhd-deg { fill: #a44f0d; font-size: 11.8px; font-weight: 700; }
+    .h4 { fill: #17231f; font-size: 10.8px; font-weight: 700; text-anchor: middle; }
+    .desc { fill: #53635d; font-size: 9.4px; text-anchor: middle; }
+    .arr-a { stroke: #0d6b5f; stroke-width: 1.8; fill: none; }
+    .arr-c { stroke: #c26316; stroke-width: 1.8; fill: none; }
+    .elbl { font-size: 9.6px; font-weight: 600; text-anchor: middle; }
+  </style>
+
+  <defs>
+    <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/></marker>
+    <marker id="mc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#c26316"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="313" rx="12" class="canvas"/>
+  <text x="22" y="28" class="title">Bucket-Level XOR Erasure Coding: Zero-Overhead Read vs. Degraded Decode</text>
+  <text x="22" y="45" class="subtitle">Async cross-host XOR over sealed buckets (6+1 gives 85.7% SSD efficiency · 1.17× write amp · 0 B extra per-key Master RAM)</text>
+
+  <!-- Row 1: Healthy -->
+  <rect x="20" y="62" width="780" height="102" rx="10" class="zone-ok"/>
+  <text x="34" y="83" class="zhd-ok">Healthy Read Path — Identical to Single Replica, Zero Read Amplification</text>
+
+  <rect x="34" y="94" width="136" height="56" rx="7" class="card-ok"/>
+  <text x="102" y="116" class="h4">Reader Client</text>
+  <text x="102" y="134" class="desc">Issues read request</text>
+
+  <path d="M 170,122 L 222,122" class="arr-a" marker-end="url(#ma)"/>
+  <text x="196" y="114" class="elbl" fill="#0a544a">Lookup</text>
+
+  <rect x="227" y="94" width="268" height="56" rx="7" class="card-ok"/>
+  <text x="361" y="114" class="h4" fill="#0a544a">Master Batch Location Lookup</text>
+  <text x="361" y="131" class="desc">Inline bucket offset + deduplicated stripe table</text>
+  <text x="361" y="144" class="desc">0 B extra per-key metadata on Master</text>
+
+  <path d="M 495,122 L 547,122" class="arr-a" marker-end="url(#ma)"/>
+  <text x="521" y="114" class="elbl" fill="#0a544a">Direct</text>
+
+  <rect x="552" y="94" width="232" height="56" rx="7" class="card-ok"/>
+  <text x="668" y="116" class="h4">Owner X1: Full Data Bucket</text>
+  <text x="668" y="134" class="desc">Single-node zero-copy read, 1 RPC</text>
+
+  <!-- Row 2: Degraded -->
+  <rect x="20" y="178" width="780" height="120" rx="10" class="zone-deg"/>
+  <text x="34" y="199" class="zhd-deg">Single-Node Failure Degraded Decode — No Second Master Lookup, At Most +1 RPC</text>
+
+  <rect x="34" y="212" width="152" height="70" rx="7" class="node-down"/>
+  <text x="110" y="234" class="h4" fill="#9c380b">X1 Down / Unreachable</text>
+  <text x="110" y="252" class="desc">Reader already holds</text>
+  <text x="110" y="268" class="desc">full stripe membership</text>
+
+  <path d="M 186,247 L 236,247" class="arr-c" marker-end="url(#mc)"/>
+  <text x="211" y="239" class="elbl" fill="#a44f0d">Parallel</text>
+
+  <rect x="241" y="212" width="292" height="70" rx="7" class="card-deg"/>
+  <text x="387" y="233" class="h4">Parallel Range Reads (Verify Bucket Seal)</text>
+  <text x="387" y="251" class="desc">Fetch matching offset range from parity host P</text>
+  <text x="387" y="267" class="desc">+ remaining k-1 live members into decode buffer</text>
+
+  <path d="M 533,247 L 583,247" class="arr-c" marker-end="url(#mc)"/>
+  <text x="558" y="239" class="elbl" fill="#a44f0d">XOR</text>
+
+  <rect x="588" y="212" width="196" height="70" rx="7" class="node-xor"/>
+  <text x="686" y="234" class="h4" fill="#a44f0d">In-Memory XOR Recovery</text>
+  <text x="686" y="252" class="desc">Reconstructs lost Value on the fly</text>
+  <text x="686" y="268" class="desc">Parity header embeds 0.2% metadata</text>
+</svg>
