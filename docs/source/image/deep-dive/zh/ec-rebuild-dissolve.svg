@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 390" width="820" height="390" role="img" aria-label="EC 原地重构与解散条带时序及四维调度护栏图">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .actor-m { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.5; }
+    .actor-p { fill: #fff6e5; stroke: #c26316; stroke-width: 1.6; }
+    .actor-o { fill: #eef4fb; stroke: #2f5b8f; stroke-width: 1.5; }
+    .actor-txt { font-size: 12px; font-weight: 700; text-anchor: middle; }
+    .lifeline { stroke: #c2d0cb; stroke-width: 1.4; stroke-dasharray: 5,4; }
+
+    .msg-a { stroke: #0d6b5f; stroke-width: 1.8; fill: none; }
+    .msg-b { stroke: #2f5b8f; stroke-width: 1.8; fill: none; }
+    .msg-c { stroke: #c26316; stroke-width: 1.8; fill: none; }
+    .msg-txt { fill: #17231f; font-size: 10.3px; font-weight: 600; text-anchor: middle; }
+    .note { fill: #fffaf2; stroke: #d8a679; stroke-width: 1.2; }
+    .note-txt { fill: #53402e; font-size: 10px; text-anchor: middle; }
+
+    .guard-bg { fill: #f3f9f7; stroke: #7db4a9; stroke-width: 1.3; }
+    .guard-card { fill: #ffffff; stroke: #9bc5bb; stroke-width: 1.1; }
+    .gh-left { fill: #0a544a; font-size: 11.2px; font-weight: 700; text-anchor: start; }
+    .gh { fill: #0a544a; font-size: 11px; font-weight: 700; text-anchor: middle; }
+    .gd { fill: #53635d; font-size: 9.5px; text-anchor: middle; }
+  </style>
+
+  <defs>
+    <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/></marker>
+    <marker id="mb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2f5b8f"/></marker>
+    <marker id="mc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#c26316"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="388" rx="12" class="canvas"/>
+  <text x="22" y="28" class="title">EC 原地重构：校验宿主机 P 原地转 Data 并解散旧条带</text>
+  <text x="22" y="45" class="subtitle">免选址 · 少读一份 · 空间守恒 · 零反向索引 · 完成后直接解散条带换取极简无状态生命周期</text>
+
+  <line x1="140" y1="96" x2="140" y2="290" class="lifeline"/>
+  <line x1="420" y1="96" x2="420" y2="290" class="lifeline"/>
+  <line x1="690" y1="96" x2="690" y2="290" class="lifeline"/>
+
+  <rect x="50" y="62" width="180" height="34" rx="8" class="actor-m"/>
+  <text x="140" y="83" class="actor-txt" fill="#0a544a">Master 桶编排模块</text>
+
+  <rect x="320" y="62" width="200" height="34" rx="8" class="actor-p"/>
+  <text x="420" y="83" class="actor-txt" fill="#a44f0d">校验宿主机 P（天然跨故障域）</text>
+
+  <rect x="600" y="62" width="180" height="34" rx="8" class="actor-o"/>
+  <text x="690" y="83" class="actor-txt" fill="#244a75">其余 k-1 台存活成员</text>
+
+  <path d="M 146,118 L 414,118" class="msg-a" marker-end="url(#ma)"/>
+  <text x="280" y="112" class="msg-txt" fill="#0a544a">① 故障机 X 过冷静期确认失联 → 派发原地重建任务</text>
+
+  <path d="M 426,144 L 684,144" class="msg-b" marker-end="url(#mb)"/>
+  <text x="555" y="138" class="msg-txt" fill="#244a75">② 并行拉取其余存活成员桶（低优盘读 · 全集群限速）</text>
+
+  <path d="M 684,166 L 426,166" class="msg-b" marker-end="url(#mb)"/>
+  <text x="555" y="160" class="msg-txt" fill="#244a75">返回存活成员数据块（校验桶本就在 P 本机）</text>
+
+  <rect x="272" y="178" width="296" height="36" rx="6" class="note"/>
+  <text x="420" y="193" class="note-txt" font-weight="600">③ 读校验桶内嵌元数据 → 内存 XOR 还原 + 校验完整性</text>
+  <text x="420" y="207" class="note-txt">作为普通写入落成新数据桶 b'（后续自然参与新条带编码）</text>
+
+  <path d="M 414,234 L 146,234" class="msg-c" marker-end="url(#mc)"/>
+  <text x="280" y="228" class="msg-txt" fill="#a44f0d">④ 条件替换元数据归属（仅换仍指 X 的条目，幂等防复活）</text>
+
+  <path d="M 414,264 L 146,264" class="msg-a" marker-end="url(#ma)"/>
+  <text x="280" y="258" class="msg-txt" fill="#0a544a">⑤ 重建完成 → 旧条带直接解散（不强行重组）→ 最后删旧校验桶</text>
+
+  <rect x="20" y="298" width="780" height="78" rx="9" class="guard-bg"/>
+  <text x="34" y="316" class="gh-left">四维重建调度护栏（不救临终冷数据 · 守住前台延迟）</text>
+
+  <rect x="32" y="324" width="178" height="42" rx="6" class="guard-card"/>
+  <text x="121" y="340" class="gh">1. 冷静期防抖</text>
+  <text x="121" y="356" class="gd">过失联冷静期才启动，回归立撤</text>
+
+  <rect x="222" y="324" width="178" height="42" rx="6" class="guard-card"/>
+  <text x="311" y="340" class="gh">2. 解码热度优先</text>
+  <text x="311" y="356" class="gd">解码读次数降序，次按封桶新近度</text>
+
+  <rect x="412" y="324" width="178" height="42" rx="6" class="guard-card"/>
+  <text x="501" y="340" class="gh">3. 临淘汰紧急抢救</text>
+  <text x="501" y="356" class="gd">成员/校验临淘汰强留并插紧急队</text>
+
+  <rect x="602" y="324" width="186" height="42" rx="6" class="guard-card"/>
+  <text x="695" y="340" class="gh">4. 跳过临终冷桶 + 限速</text>
+  <text x="695" y="356" class="gd">跳过近淘汰冷桶 · 全集群令牌桶限流</text>
+</svg>

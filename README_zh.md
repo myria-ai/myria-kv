@@ -11,13 +11,16 @@
 
 [English](README.md) | **简体中文**
 
-[为什么做 Myria-KV](#为什么做-myria-kv) · [系统架构](#系统架构) · [性能亮点](#性能亮点) · [快速上手](#快速上手) · [文档导航](#文档导航) · [Myria AI](https://github.com/myria-ai)
+[深度解析](docs/source/myria-kv/architecture-deep-dive-zh.md) · [为什么做 Myria-KV](#为什么做-myria-kv) · [系统架构](#系统架构) · [性能亮点](#性能亮点) · [快速上手](#快速上手) · [文档导航](#文档导航) · [Myria AI](https://github.com/myria-ai)
 
 </div>
 
 ---
 
 **Myria-KV** 是一款面向大规模 LLM 推理场景的开源分布式 DRAM + NVMe SSD KV Cache 存储与高速传输引擎，由 [Myria AI](https://github.com/myria-ai) 团队开发维护，基于 Apache-2.0 协议衍生自 [kvcache-ai/Mooncake](https://github.com/kvcache-ai/Mooncake)（`v0.3.13.post1`）。Myria-KV 针对百 TB 容量、数亿至十亿级 KV Key 的高并发生产集群，全面重构了存储控制面、主备高可用复制层、多集群路由、跨主机容灾与全异步客户端数据面——同时保持与 [SGLang](https://github.com/sgl-project/sglang) 和 [vLLM](https://github.com/vllm-project/vllm) 的 **Drop-in 无缝兼容**。
+
+> [!TIP]
+> **深度技术解析（含 15 张原创架构原理图）**：想一次看懂 Myria-KV 在十亿级元数据瘦身、Simple HA、多 Master 零搬迁扩缩容、SGLang 共享内存零拷贝、SWA 分层与桶级纠删码背后的架构取舍？推荐阅读 [**《一文看懂 Myria-KV：大规模分布式 KV Cache 存储引擎的架构重构》**](docs/source/myria-kv/architecture-deep-dive-zh.md)（[English Version](docs/source/myria-kv/architecture-deep-dive.md)）。
 
 ---
 
@@ -235,6 +238,7 @@ sudo cmake --install build
 
 | 文档 | 内容说明 |
 | :--- | :--- |
+| [深度技术解析（简体中文）](docs/source/myria-kv/architecture-deep-dive-zh.md)（[English](docs/source/myria-kv/architecture-deep-dive.md)） | 配 15 张原创原理图，系统拆解 Lease-LRU、Simple HA、多集群零搬迁扩展、SGLang 零拷贝、SWA 分层与桶级 EC 的架构取舍 |
 | [Architecture Overview](docs/source/myria-kv/architecture.md) | 系统拓扑、7 大核心架构演进与性能对比汇总 |
 | [Quickstart & Upgrade Guide](docs/source/myria-kv/quickstart-upgrade.md) | 安装方式、源码编译、本地体验、Sidecar 模式与 Mooncake v0.3.13.post1 升级指南 |
 | [Simple HA Operations Guide](docs/source/myria-kv/simple-ha.md) | 零配置 etcd 互发现、并行 WAL/Checkpoint 调优、滚动升级与告警指标 |

@@ -11,13 +11,16 @@
 
 **English** | [简体中文](README_zh.md)
 
-[Why Myria-KV](#why-myria-kv) · [Architecture](#architecture) · [Performance](#performance-highlights) · [Quick Start](#quick-start) · [Documentation](#documentation) · [Myria AI](https://github.com/myria-ai)
+[Deep Dive](docs/source/myria-kv/architecture-deep-dive.md) · [Why Myria-KV](#why-myria-kv) · [Architecture](#architecture) · [Performance](#performance-highlights) · [Quick Start](#quick-start) · [Documentation](#documentation) · [Myria AI](https://github.com/myria-ai)
 
 </div>
 
 ---
 
 **Myria-KV** is an open-source, distributed DRAM + NVMe SSD KV cache store and high-speed transfer engine built for large-scale LLM inference. Developed and maintained by [Myria AI](https://github.com/myria-ai) and derived from [kvcache-ai/Mooncake](https://github.com/kvcache-ai/Mooncake) (`v0.3.13.post1`) under the Apache-2.0 license, Myria-KV re-engineers the storage control plane, high-availability replication layer, multi-cluster routing, cross-host redundancy, and async client data path for hundred-terabyte, multi-hundred-million-to-billion-key serving clusters—while remaining a **drop-in compatible backend** for [SGLang](https://github.com/sgl-project/sglang) and [vLLM](https://github.com/vllm-project/vllm).
+
+> [!TIP]
+> **Architecture Deep Dive (15 original diagrams)**: Want the full story behind Myria-KV's billion-key metadata compression, Simple HA, zero-migration multi-master scaling, SGLang shared-memory zero-copy I/O, SWA tiering, and bucket-level erasure coding? Read [**Inside Myria-KV: Re-Architecting a Distributed KV Cache Storage Engine for Large-Scale LLM Serving**](docs/source/myria-kv/architecture-deep-dive.md) ([简体中文版](docs/source/myria-kv/architecture-deep-dive-zh.md)).
 
 ---
 
@@ -235,6 +238,7 @@ sudo cmake --install build
 
 | Document | Description |
 | :--- | :--- |
+| [Architecture Deep Dive](docs/source/myria-kv/architecture-deep-dive.md) ([简体中文](docs/source/myria-kv/architecture-deep-dive-zh.md)) | End-to-end architectural walkthrough with 15 original diagrams covering Lease-LRU, Simple HA, multi-master elasticity, SGLang zero-copy I/O, SWA tiering, and bucket-level EC |
 | [Architecture Overview](docs/source/myria-kv/architecture.md) | System topology, 7 core architectural advances, and benchmark summary |
 | [Quickstart & Upgrade Guide](docs/source/myria-kv/quickstart-upgrade.md) | Installation, source build, local quickstart, sidecar mode, and Mooncake v0.3.13.post1 migration |
 | [Simple HA Operations Guide](docs/source/myria-kv/simple-ha.md) | Zero-config etcd discovery, parallel WAL/checkpoint tuning, rolling upgrades, and alerts |

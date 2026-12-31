@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 330" width="820" height="330" role="img" aria-label="数据面三模块解耦与统一权重磁盘调度架构图">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .box-inf { fill: #f4f7fc; stroke: #2f5b8f; stroke-width: 1.5; }
+    .box-rc { fill: #fff5eb; stroke: #c26316; stroke-width: 1.6; }
+    .box-me { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.5; }
+    .box-le { fill: #f6f1fb; stroke: #7c5fa8; stroke-width: 1.5; }
+    .card { fill: #ffffff; stroke: #d4c6e6; stroke-width: 1.1; }
+    .lane-p0 { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.2; }
+    .lane-p1 { fill: #eef4fb; stroke: #2f5b8f; stroke-width: 1.2; }
+    .lane-p2 { fill: #f5f5f5; stroke: #7a8a84; stroke-width: 1.1; }
+
+    .h3 { fill: #15201c; font-size: 12.2px; font-weight: 700; text-anchor: middle; }
+    .h4 { fill: #15201c; font-size: 10.6px; font-weight: 700; }
+    .desc { fill: #53635d; font-size: 9.8px; text-anchor: middle; }
+    .desc-l { fill: #53635d; font-size: 9.7px; }
+
+    .edge-b { stroke: #2f5b8f; stroke-width: 1.8; fill: none; }
+    .edge-a { stroke: #0d6b5f; stroke-width: 1.8; fill: none; }
+    .edge-p { stroke: #7c5fa8; stroke-width: 1.8; fill: none; }
+    .elbl { font-size: 10px; font-weight: 600; text-anchor: middle; }
+  </style>
+
+  <defs>
+    <marker id="mb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2f5b8f"/></marker>
+    <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/></marker>
+    <marker id="mp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#7c5fa8"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="328" rx="12" class="canvas"/>
+  <text x="22" y="28" class="title">数据面重构：三模块解耦与 16:4:1 统一盘调度</text>
+  <text x="22" y="45" class="subtitle">全异步 C++20 协程 · Sidecar 跨重启保活 DRAM · 单 IO 线程独占元数据与 io_uring 统一预算</text>
+
+  <rect x="20" y="128" width="124" height="86" rx="9" class="box-inf"/>
+  <text x="82" y="156" class="h3" fill="#244a75">推理引擎</text>
+  <text x="82" y="175" class="desc">SGLang / vLLM</text>
+  <text x="82" y="192" class="desc">共享内存 / IPC</text>
+
+  <rect x="182" y="106" width="176" height="130" rx="9" class="box-rc"/>
+  <text x="270" y="130" class="h3" fill="#a44f0d">Real Client</text>
+  <text x="270" y="147" class="desc">C++20 全异步协程模型</text>
+  <rect x="194" y="158" width="152" height="28" rx="5" fill="#ffffff" stroke="#e3be9b"/>
+  <text x="270" y="176" class="desc">本机 DRAM 并行拷贝（零网卡）</text>
+  <rect x="194" y="194" width="152" height="28" rx="5" fill="#ffffff" stroke="#e3be9b"/>
+  <text x="270" y="212" class="desc">时钟安全 Push · 双通道熔断</text>
+
+  <rect x="438" y="66" width="360" height="74" rx="9" class="box-me"/>
+  <text x="618" y="88" class="h3" fill="#0a544a">Sidecar: Memory Engine（可选独立常驻进程）</text>
+  <text x="618" y="107" class="desc">经 Unix Socket 传递 memfd · 客户端升级或异常重启不卸载内存段</text>
+  <text x="618" y="124" class="desc" fill="#0d6b5f">实现跨客户端重启零 DRAM 缓存丢失</text>
+
+  <rect x="438" y="154" width="360" height="156" rx="9" class="box-le"/>
+  <text x="618" y="175" class="h3" fill="#5b3e8a">Local Engine（单 IO 线程 + 零拷贝 io_uring）</text>
+
+  <rect x="452" y="186" width="332" height="24" rx="5" class="lane-p0"/>
+  <text x="462" y="202" class="h4" fill="#0a544a">高优 · 权重 16</text>
+  <text x="550" y="202" class="desc-l">前台读 · 主 IO 线程直交 NVMe 硬件队列</text>
+
+  <rect x="452" y="216" width="332" height="24" rx="5" class="lane-p1"/>
+  <text x="462" y="232" class="h4" fill="#244a75">中优 · 权重 4</text>
+  <text x="550" y="232" class="desc-l">异步落盘写 · 交内核异步池隔离文件系统阻塞</text>
+
+  <rect x="452" y="246" width="332" height="24" rx="5" class="lane-p2"/>
+  <text x="462" y="262" class="h4" fill="#3b4a45">低优 · 权重 1</text>
+  <text x="550" y="262" class="desc-l">后台迁移 / EC 重建 · 利用盘空闲带宽执行</text>
+
+  <rect x="452" y="276" width="332" height="24" rx="5" class="card"/>
+  <text x="618" y="292" class="desc">持久化实例标识免重扫回归 · O(1) 整桶淘汰 + 自适应惰性清理</text>
+
+  <path d="M 144,171 L 177,171" class="edge-b" marker-end="url(#mb)"/>
+  <path d="M 358,145 Q 398,104 433,104" class="edge-a" marker-end="url(#ma)"/>
+  <text x="398" y="101" class="elbl" fill="#0a544a">memfd</text>
+  <path d="M 358,198 Q 398,232 433,232" class="edge-p" marker-end="url(#mp)"/>
+  <text x="398" y="243" class="elbl" fill="#5b3e8a">统一盘调度</text>
+</svg>

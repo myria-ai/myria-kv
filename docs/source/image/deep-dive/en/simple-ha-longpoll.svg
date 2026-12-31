@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 390" width="820" height="390" role="img" aria-label="Simple HA Zero-Disk Write Path and Callback Long-Polling Replication">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .actor-c { fill: #eef4fb; stroke: #2f5b8f; stroke-width: 1.5; }
+    .actor-l { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.6; }
+    .actor-s { fill: #fff6e5; stroke: #c26316; stroke-width: 1.5; }
+    .actor-e { fill: #f5f2fa; stroke: #7c5fa8; stroke-width: 1.5; }
+    .actor-txt { font-size: 11.8px; font-weight: 700; text-anchor: middle; }
+
+    .lifeline { stroke: #c2d0cb; stroke-width: 1.4; stroke-dasharray: 5,4; }
+    .band-bg { fill: #f5faf8; stroke: #d2e4de; stroke-width: 1; }
+    .band-warm { fill: #fdf8f1; stroke: #e8d5be; stroke-width: 1; }
+    .band-lbl { font-size: 10.5px; font-weight: 700; }
+
+    .msg-b { stroke: #2f5b8f; stroke-width: 1.7; fill: none; }
+    .msg-a { stroke: #0d6b5f; stroke-width: 1.8; fill: none; }
+    .msg-c { stroke: #c26316; stroke-width: 1.7; fill: none; }
+    .msg-p { stroke: #7c5fa8; stroke-width: 1.5; stroke-dasharray: 5,3; fill: none; }
+    .msg-txt { fill: #1e2d28; font-size: 10.2px; font-weight: 600; text-anchor: middle; }
+    .note-box { fill: #ffffff; stroke: #7db4a9; stroke-width: 1.2; }
+    .note-txt { fill: #2d423c; font-size: 9.8px; text-anchor: middle; }
+    .footer { fill: #f3f9f7; stroke: #7db4a9; stroke-width: 1.1; }
+    .footer-txt { fill: #0a544a; font-size: 10px; font-weight: 600; text-anchor: middle; }
+  </style>
+
+  <defs>
+    <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/></marker>
+    <marker id="mb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2f5b8f"/></marker>
+    <marker id="mc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#c26316"/></marker>
+    <marker id="mp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#7c5fa8"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="388" rx="12" class="canvas"/>
+  <text x="22" y="28" class="title">Simple HA: Zero-Disk Write Path &amp; Callback Long-Polling Replication</text>
+  <text x="22" y="45" class="subtitle">Standby pull isolates backpressure · Leader parks lightweight callback (no blocked I/O thread) · Dual-pool parallel sync</text>
+
+  <rect x="22" y="108" width="776" height="74" rx="8" class="band-warm"/>
+  <text x="32" y="124" class="band-lbl" fill="#a44f0d">Phase A · Zero-Config Discovery &amp; Cold-Start Full Sync</text>
+
+  <rect x="22" y="192" width="776" height="142" rx="8" class="band-bg"/>
+  <text x="32" y="208" class="band-lbl" fill="#0d6b5f">Phase B · Steady-State Callback Long-Polling (Double-Buffered Pull ∥ Sharded Parallel Replay)</text>
+
+  <line x1="100" y1="96" x2="100" y2="334" class="lifeline"/>
+  <line x1="325" y1="96" x2="325" y2="334" class="lifeline"/>
+  <line x1="560" y1="96" x2="560" y2="334" class="lifeline"/>
+  <line x1="735" y1="96" x2="735" y2="334" class="lifeline"/>
+
+  <rect x="38" y="62" width="124" height="34" rx="8" class="actor-c"/>
+  <text x="100" y="83" class="actor-txt" fill="#244a75">Myria-KV Clients</text>
+
+  <rect x="253" y="62" width="144" height="34" rx="8" class="actor-l"/>
+  <text x="325" y="83" class="actor-txt" fill="#0a544a">Leader Master</text>
+
+  <rect x="488" y="62" width="144" height="34" rx="8" class="actor-s"/>
+  <text x="560" y="83" class="actor-txt" fill="#a44f0d">Standby Master</text>
+
+  <rect x="683" y="62" width="104" height="34" rx="8" class="actor-e"/>
+  <text x="735" y="83" class="actor-txt" fill="#5b3e8a">etcd</text>
+
+  <path d="M 332,138 L 728,138" class="msg-p" marker-end="url(#mp)" marker-start="url(#mp)"/>
+  <text x="530" y="132" class="msg-txt" fill="#5b3e8a">Lease election + ephemeral presence discovery (Standby refuses client RPCs)</text>
+
+  <path d="M 554,166 L 332,166" class="msg-c" marker-end="url(#mc)" marker-start="url(#mc)"/>
+  <text x="443" y="160" class="msg-txt" fill="#a44f0d">Shard decode + segment pools parallel sync (rate-limited)</text>
+
+  <path d="M 554,227 L 332,227" class="msg-c" marker-end="url(#mc)"/>
+  <text x="443" y="221" class="msg-txt">1. Pull incremental WAL (parked when caught up)</text>
+
+  <rect x="195" y="236" width="260" height="24" rx="5" class="note-box"/>
+  <text x="325" y="252" class="note-txt">Parks lightweight reply callback; zero blocked RPC threads</text>
+
+  <path d="M 106,277 L 318,277" class="msg-b" marker-end="url(#mb)"/>
+  <text x="212" y="271" class="msg-txt" fill="#244a75">2. Write RPC (in-memory commit + ring append)</text>
+
+  <path d="M 318,298 L 106,298" class="msg-b" marker-end="url(#mb)"/>
+  <text x="212" y="292" class="msg-txt" fill="#244a75">3. Immediate ACK (zero disk I/O)</text>
+
+  <path d="M 332,318 L 554,318" class="msg-a" marker-end="url(#ma)"/>
+  <text x="443" y="312" class="msg-txt" fill="#0a544a">4. Lock-free check wakes callback (auto-batches bursts)</text>
+
+  <rect x="22" y="346" width="776" height="32" rx="7" class="footer"/>
+  <text x="410" y="366" class="footer-txt">Failover guards: Unique term isolation · Startup quiet window · Pre-promotion peer probe · Local lease deadline fence</text>
+</svg>

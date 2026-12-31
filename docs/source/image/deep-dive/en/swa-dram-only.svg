@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 286" width="820" height="286" role="img" aria-label="Hybrid-Attention Tiering: SWA Pool Kept in L3 DRAM Only">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .box-swa { fill: #fff6e5; stroke: #c26316; stroke-width: 1.5; }
+    .box-glb { fill: #eef4fb; stroke: #2f5b8f; stroke-width: 1.5; }
+    .box-gate { fill: #ffffff; stroke: #0d6b5f; stroke-width: 1.8; }
+    .box-ram { fill: #fff8ee; stroke: #d48216; stroke-width: 1.5; }
+    .box-ssd { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.6; }
+
+    .h3 { fill: #15201c; font-size: 11.8px; font-weight: 700; text-anchor: middle; }
+    .desc { fill: #53635d; font-size: 9.5px; text-anchor: middle; }
+
+    .edge-c { stroke: #c26316; stroke-width: 1.8; fill: none; }
+    .edge-b { stroke: #2f5b8f; stroke-width: 1.8; fill: none; }
+    .edge-a { stroke: #0d6b5f; stroke-width: 1.9; fill: none; }
+    .elbl { font-size: 10px; font-weight: 600; text-anchor: middle; }
+  </style>
+
+  <defs>
+    <marker id="mc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#c26316"/></marker>
+    <marker id="mb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2f5b8f"/></marker>
+    <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="284" rx="12" class="canvas"/>
+  <text x="22" y="28" class="title">Hybrid-Attention Tiering: Exact Hot Hits in DRAM · Cold SSD + Replay</text>
+  <text x="22" y="45" class="subtitle">Paired with SGLang bounded SWA replay · Cuts 80%–90%+ wasted SSD writes · Multiplies global-prefix retention</text>
+
+  <rect x="20" y="70" width="194" height="82" rx="9" class="box-swa"/>
+  <text x="117" y="92" class="h3" fill="#a44f0d">Sliding Window (SWA) KV</text>
+  <text x="117" y="110" class="desc">10×+ larger per token than global KV</text>
+  <text x="117" y="126" class="desc">Window slides → floods of dead pages</text>
+  <text x="117" y="142" class="desc" fill="#a44f0d">SGLang supports bounded local replay</text>
+
+  <rect x="20" y="170" width="194" height="82" rx="9" class="box-glb"/>
+  <text x="117" y="192" class="h3" fill="#244a75">Global / MLA Prefix KV</text>
+  <text x="117" y="210" class="desc">Highly compressed / shared across layers</text>
+  <text x="117" y="226" class="desc">Reused across hours of serving traffic</text>
+  <text x="117" y="242" class="desc" fill="#244a75">True long-horizon cold-prefix asset</text>
+
+  <rect x="266" y="106" width="192" height="110" rx="10" class="box-gate"/>
+  <text x="362" y="130" class="h3" fill="#0a544a">Master Suffix Offload Gate</text>
+  <text x="362" y="148" class="desc">Configurable control-plane filter</text>
+  <rect x="280" y="159" width="164" height="24" rx="5" fill="#f3f9f7" stroke="#9bc5bb"/>
+  <text x="362" y="175" class="desc mono" fill="#0a544a">_swa, _swa_k, _swa_v</text>
+  <text x="362" y="201" class="desc">Covers MLA, MHA &amp; draft SWA pools</text>
+
+  <rect x="546" y="70" width="254" height="82" rx="9" class="box-ram"/>
+  <text x="673" y="92" class="h3" fill="#a44f0d">L3 DRAM Only (Never Offloaded)</text>
+  <text x="673" y="110" class="desc">• Hot multi-turn RDMA fetch: exact, zero replay</text>
+  <text x="673" y="126" class="desc">• Zero-wear DRAM turns over via Lease-LRU</text>
+  <text x="673" y="142" class="desc">• Skips cross-host 2nd copy in 1-DRAM/2-SSD</text>
+
+  <rect x="546" y="170" width="254" height="82" rx="9" class="box-ssd"/>
+  <text x="673" y="192" class="h3" fill="#0a544a">Async Offload to NVMe SSD</text>
+  <text x="673" y="210" class="desc">• Dedicated retention &amp; cross-host EC protection</text>
+  <text x="673" y="226" class="desc">• Cold hits restore global KV + local SWA replay</text>
+  <text x="673" y="242" class="desc">• Sharply lowers NVMe DWPD &amp; write queuing</text>
+
+  <path d="M 214,111 Q 240,111 261,139" class="edge-c" marker-end="url(#mc)"/>
+  <path d="M 214,211 Q 240,211 261,183" class="edge-b" marker-end="url(#mb)"/>
+
+  <path d="M 458,140 Q 502,111 541,111" class="edge-c" marker-end="url(#mc)"/>
+  <text x="502" y="106" class="elbl" fill="#a44f0d">SWA Pool</text>
+
+  <path d="M 458,182 Q 502,211 541,211" class="edge-a" marker-end="url(#ma)"/>
+  <text x="502" y="223" class="elbl" fill="#0a544a">Global KV</text>
+</svg>

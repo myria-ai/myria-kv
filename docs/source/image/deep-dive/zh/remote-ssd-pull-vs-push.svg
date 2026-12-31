@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 398" width="820" height="398" role="img" aria-label="远端 SSD 读：Pull 拉取与 Push 流水线推送的经典时序对比图">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .panel-pull { fill: #f9faf9; stroke: #c5d1cc; stroke-width: 1.3; }
+    .panel-push { fill: #f3f9f7; stroke: #0d6b5f; stroke-width: 1.5; }
+    .phd-pull { fill: #4a5a54; font-size: 12.2px; font-weight: 700; }
+    .phd-push { fill: #0a544a; font-size: 12.2px; font-weight: 700; }
+
+    .actor-r { fill: #eef4fb; stroke: #2f5b8f; stroke-width: 1.4; }
+    .actor-o { fill: #fff5eb; stroke: #c26316; stroke-width: 1.4; }
+    .actor-txt { font-size: 11.2px; font-weight: 700; text-anchor: middle; }
+
+    .tline { stroke: #b8c6c1; stroke-width: 1.6; }
+    .bar-disk { fill: #f6f1fb; stroke: #7c5fa8; stroke-width: 1.2; }
+    .bar-hold { fill: #fff3e6; stroke: #c26316; stroke-width: 1.2; stroke-dasharray: 3,2; }
+    .bar-fast { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.2; }
+
+    .msg-rpc { stroke: #2f5b8f; stroke-width: 1.8; fill: none; }
+    .msg-rdma { stroke: #c26316; stroke-width: 2; fill: none; }
+    .msg-push { stroke: #0d6b5f; stroke-width: 2; fill: none; }
+    .msg-ret { stroke: #5c6d67; stroke-width: 1.6; stroke-dasharray: 4,3; fill: none; }
+
+    .lbl { fill: #17231f; font-size: 10px; font-weight: 600; text-anchor: middle; }
+    .lbl-s { fill: #53635d; font-size: 9.4px; text-anchor: middle; }
+    .lbl-sl { fill: #5b3e8a; font-size: 9.5px; font-weight: 600; text-anchor: start; }
+    .lbl-v { fill: #a44f0d; font-size: 9.5px; font-weight: 600; text-anchor: middle; }
+    .lbl-ok { fill: #0a544a; font-size: 10px; font-weight: 600; text-anchor: middle; }
+    .badge-warn { fill: #fff5e6; stroke: #d8a679; stroke-width: 1; }
+    .badge-ok { fill: #e6f4f0; stroke: #7db4a9; stroke-width: 1; }
+  </style>
+
+  <defs>
+    <marker id="mb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2f5b8f"/></marker>
+    <marker id="mc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#c26316"/></marker>
+    <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/></marker>
+    <marker id="mg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#5c6d67"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="396" rx="12" class="canvas"/>
+  <text x="22" y="28" class="title">远端 SSD 读时序对比：拉取（Pull）vs 流水线推送（Push）</text>
+  <text x="22" y="45" class="subtitle">类似 TCP 握手的时间轴视角：直观展示网络往返（RTT）、盘网重叠与持盘方中转缓冲占用时长</text>
+
+  <!-- LEFT PANEL: PULL -->
+  <rect x="18" y="60" width="382" height="322" rx="10" class="panel-pull"/>
+  <text x="32" y="81" class="phd-pull">拉取模式（Pull）</text>
+
+  <rect x="40" y="92" width="102" height="28" rx="6" class="actor-r"/>
+  <text x="91" y="110" class="actor-txt" fill="#244a75">读方 Reader</text>
+  <rect x="248" y="92" width="102" height="28" rx="6" class="actor-o"/>
+  <text x="299" y="110" class="actor-txt" fill="#a44f0d">持盘方 Owner</text>
+
+  <line x1="91" y1="120" x2="91" y2="338" class="tline"/>
+  <line x1="299" y1="120" x2="299" y2="338" class="tline"/>
+
+  <rect x="313" y="156" width="76" height="164" rx="5" class="bar-hold"/>
+  <text x="351" y="222" class="lbl-v">中转缓冲</text>
+  <text x="351" y="237" class="lbl-v">全程锁定</text>
+  <text x="351" y="253" class="lbl-s">(异常需等</text>
+  <text x="351" y="266" class="lbl-s">超时回收)</text>
+
+  <path d="M 93,140 L 293,156" class="msg-rpc" marker-end="url(#mb)"/>
+  <text x="193" y="138" class="lbl" fill="#244a75">① 请求对端读盘</text>
+
+  <rect x="291" y="158" width="16" height="40" rx="3" class="bar-disk"/>
+  <text x="248" y="182" class="lbl-s" fill="#5b3e8a">整批读盘</text>
+
+  <path d="M 297,202 L 97,218" class="msg-ret" marker-end="url(#mg)"/>
+  <text x="195" y="201" class="lbl">② 返回中转区地址</text>
+
+  <path d="M 93,238 L 293,249" class="msg-rdma" marker-end="url(#mc)"/>
+  <path d="M 293,261 L 97,277" class="msg-rdma" marker-end="url(#mc)"/>
+  <text x="195" y="259" class="lbl" fill="#a44f0d">③ RDMA READ 拉取整批</text>
+
+  <path d="M 93,302 L 293,318" class="msg-rpc" marker-end="url(#mb)"/>
+  <text x="193" y="299" class="lbl" fill="#244a75">④ 发送释放缓冲请求</text>
+
+  <rect x="30" y="346" width="358" height="26" rx="6" class="badge-warn"/>
+  <text x="209" y="363" class="lbl" fill="#a44f0d">2 次 RPC + 1 次 RDMA · 无法盘网重叠 · 缓冲占用久</text>
+
+  <!-- RIGHT PANEL: PUSH -->
+  <rect x="418" y="60" width="384" height="322" rx="10" class="panel-push"/>
+  <text x="432" y="81" class="phd-push">流水线推送模式（Push，默认开启）</text>
+
+  <rect x="436" y="92" width="100" height="28" rx="6" class="actor-r"/>
+  <text x="486" y="110" class="actor-txt" fill="#244a75">读方 Reader</text>
+  <rect x="626" y="92" width="102" height="28" rx="6" class="actor-o"/>
+  <text x="677" y="110" class="actor-txt" fill="#a44f0d">持盘方 Owner</text>
+
+  <line x1="486" y1="120" x2="486" y2="338" class="tline"/>
+  <line x1="677" y1="120" x2="677" y2="338" class="tline"/>
+
+  <path d="M 488,142 L 671,156" class="msg-rpc" marker-end="url(#mb)"/>
+  <text x="580" y="137" class="lbl" fill="#244a75">① 单次请求（带目标地址 + 安全截止线）</text>
+
+  <!-- Pipelined disk read + RDMA WRITE overlaps -->
+  <rect x="669" y="158" width="16" height="26" rx="3" class="bar-disk"/>
+  <text x="692" y="174" class="lbl-sl">子批1 零拷贝读盘</text>
+
+  <path d="M 675,187 L 492,205" class="msg-push" marker-end="url(#ma)"/>
+  <text x="580" y="187" class="lbl-ok">② RDMA WRITE 推子批 1</text>
+
+  <rect x="669" y="187" width="16" height="26" rx="3" class="bar-disk"/>
+  <text x="692" y="203" class="lbl-sl">子批2 同步读盘</text>
+
+  <path d="M 675,218 L 492,236" class="msg-push" marker-end="url(#ma)"/>
+  <text x="580" y="218" class="lbl-ok">③ RDMA WRITE 推子批 2</text>
+
+  <path d="M 675,253 L 492,267" class="msg-ret" marker-end="url(#mg)"/>
+  <text x="582" y="252" class="lbl">④ 写完即回复确认</text>
+
+  <rect x="436" y="286" width="348" height="44" rx="6" class="bar-fast"/>
+  <text x="610" y="304" class="lbl-ok">提前结束 · 固定中转缓冲即推即放（零释放往返）</text>
+  <text x="610" y="320" class="lbl-s">安全边界由下方 Push 时钟差追踪状态机守住</text>
+
+  <rect x="430" y="346" width="360" height="26" rx="6" class="badge-ok"/>
+  <text x="610" y="363" class="lbl-ok">仅 1 次 RPC · 盘读与 RDMA 写流水线重叠 · 零拷贝直发</text>
+</svg>

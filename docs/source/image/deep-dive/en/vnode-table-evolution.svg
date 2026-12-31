@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 380" width="820" height="380" role="img" aria-label="4096-Vnode Routing Table Evolution During Scale-Out and Scale-In">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .zone-out { fill: #f6faf8; stroke: #7db4a9; stroke-width: 1.3; }
+    .zone-in { fill: #fdf9f4; stroke: #d8a679; stroke-width: 1.3; }
+    .zhd-out { fill: #0a544a; font-size: 11.8px; font-weight: 700; }
+    .zhd-in { fill: #a44f0d; font-size: 11.8px; font-weight: 700; }
+
+    .seg-a { fill: #dff2ec; stroke: #0d6b5f; stroke-width: 1.3; }
+    .seg-b { fill: #e3eefb; stroke: #2f5b8f; stroke-width: 1.3; }
+    .seg-c { fill: #eee7fa; stroke: #7c5fa8; stroke-width: 1.3; }
+    .seg-trans { fill: #fff2de; stroke: #c26316; stroke-width: 1.6; stroke-dasharray: 4,2; }
+
+    .row-lbl { fill: #2d3e38; font-size: 10.5px; font-weight: 700; text-anchor: end; }
+    .row-sub { fill: #5c6d67; font-size: 9px; text-anchor: end; }
+    .seg-txt { font-size: 10.8px; font-weight: 700; text-anchor: middle; }
+    .seg-sub { fill: #53635d; font-size: 9px; text-anchor: middle; }
+    .note-r { fill: #53635d; font-size: 9.4px; text-anchor: start; }
+    .axis { fill: #7a8a84; font-size: 9.2px; text-anchor: middle; }
+  </style>
+
+  <rect x="1" y="1" width="818" height="378" rx="12" class="canvas"/>
+  <text x="22" y="28" class="title">4096-Vnode Routing Table Evolution During Scale-Out &amp; Scale-In</text>
+  <text x="22" y="45" class="subtitle">Minimal slot movement leaves untouched ranges unaffected; dashed orange slots record both owners for zero-migration fallback</text>
+
+  <!-- TOP ZONE: SCALE-OUT -->
+  <rect x="18" y="60" width="784" height="148" rx="10" class="zone-out"/>
+  <text x="32" y="79" class="zhd-out">Scale-Out: 2 Clusters (A / B) → 3 Clusters (Add C, Move Only 1/3 of Slots)</text>
+
+  <text x="116" y="92" class="axis mono">0</text>
+  <text x="296" y="92" class="axis mono">1366</text>
+  <text x="386" y="92" class="axis mono">2048</text>
+  <text x="566" y="92" class="axis mono">3414</text>
+  <text x="656" y="92" class="axis mono">4095</text>
+
+  <text x="104" y="110" class="row-lbl">Before (v1)</text>
+  <text x="104" y="122" class="row-sub">Steady state</text>
+  <rect x="116" y="97" width="270" height="28" rx="5" class="seg-a"/>
+  <text x="251" y="115" class="seg-txt" fill="#0a544a">Cluster A (50%)</text>
+  <rect x="386" y="97" width="270" height="28" rx="5" class="seg-b"/>
+  <text x="521" y="115" class="seg-txt" fill="#244a75">Cluster B (50%)</text>
+  <text x="666" y="115" class="note-r">50 / 50 split</text>
+
+  <text x="104" y="147" class="row-lbl" fill="#a44f0d">Transit (v2)</text>
+  <text x="104" y="159" class="row-sub">Write C · Fallback</text>
+  <rect x="116" y="133" width="180" height="28" rx="5" class="seg-a"/>
+  <text x="206" y="151" class="seg-txt" fill="#0a544a">Cluster A</text>
+  <rect x="296" y="133" width="90" height="28" rx="5" class="seg-trans"/>
+  <text x="341" y="145" class="seg-txt" fill="#a44f0d">C</text>
+  <text x="341" y="157" class="seg-sub">prev: A</text>
+  <rect x="386" y="133" width="180" height="28" rx="5" class="seg-b"/>
+  <text x="476" y="151" class="seg-txt" fill="#244a75">Cluster B</text>
+  <rect x="566" y="133" width="90" height="28" rx="5" class="seg-trans"/>
+  <text x="611" y="145" class="seg-txt" fill="#a44f0d">C</text>
+  <text x="611" y="157" class="seg-sub">prev: B</text>
+  <text x="666" y="145" class="note-r" fill="#a44f0d" font-weight="600">Only 1/3 dual-owned</text>
+  <text x="666" y="158" class="note-r">Other 2/3 untouched</text>
+
+  <text x="104" y="183" class="row-lbl">Final (v3)</text>
+  <text x="104" y="195" class="row-sub">Drop previous</text>
+  <rect x="116" y="169" width="180" height="28" rx="5" class="seg-a"/>
+  <text x="206" y="187" class="seg-txt" fill="#0a544a">Cluster A</text>
+  <rect x="296" y="169" width="90" height="28" rx="5" class="seg-c"/>
+  <text x="341" y="187" class="seg-txt" fill="#5b3e8a">Cluster C</text>
+  <rect x="386" y="169" width="180" height="28" rx="5" class="seg-b"/>
+  <text x="476" y="187" class="seg-txt" fill="#244a75">Cluster B</text>
+  <rect x="566" y="169" width="90" height="28" rx="5" class="seg-c"/>
+  <text x="611" y="187" class="seg-txt" fill="#5b3e8a">Cluster C</text>
+  <text x="666" y="187" class="note-r">Even 3-way · single hop</text>
+
+  <!-- BOTTOM ZONE: SCALE-IN -->
+  <rect x="18" y="218" width="784" height="148" rx="10" class="zone-in"/>
+  <text x="32" y="237" class="zhd-in">Scale-In: 3 Clusters (A / B / C) → 2 Clusters (Drain C, Return Slots Smoothly to A / B)</text>
+
+  <text x="104" y="264" class="row-lbl">Before (v3)</text>
+  <text x="104" y="276" class="row-sub">Steady state</text>
+  <rect x="116" y="250" width="180" height="28" rx="5" class="seg-a"/>
+  <text x="206" y="268" class="seg-txt" fill="#0a544a">Cluster A</text>
+  <rect x="296" y="250" width="90" height="28" rx="5" class="seg-c"/>
+  <text x="341" y="268" class="seg-txt" fill="#5b3e8a">Cluster C</text>
+  <rect x="386" y="250" width="180" height="28" rx="5" class="seg-b"/>
+  <text x="476" y="268" class="seg-txt" fill="#244a75">Cluster B</text>
+  <rect x="566" y="250" width="90" height="28" rx="5" class="seg-c"/>
+  <text x="611" y="268" class="seg-txt" fill="#5b3e8a">Cluster C</text>
+  <text x="666" y="268" class="note-r">Ready to drain C</text>
+
+  <text x="104" y="301" class="row-lbl" fill="#a44f0d">Transit (v4)</text>
+  <text x="104" y="313" class="row-sub">Drain C writes</text>
+  <rect x="116" y="287" width="180" height="28" rx="5" class="seg-a"/>
+  <text x="206" y="305" class="seg-txt" fill="#0a544a">Cluster A</text>
+  <rect x="296" y="287" width="90" height="28" rx="5" class="seg-trans"/>
+  <text x="341" y="299" class="seg-txt" fill="#a44f0d">A</text>
+  <text x="341" y="311" class="seg-sub">prev: C</text>
+  <rect x="386" y="287" width="180" height="28" rx="5" class="seg-b"/>
+  <text x="476" y="305" class="seg-txt" fill="#244a75">Cluster B</text>
+  <rect x="566" y="287" width="90" height="28" rx="5" class="seg-trans"/>
+  <text x="611" y="299" class="seg-txt" fill="#a44f0d">B</text>
+  <text x="611" y="311" class="seg-sub">prev: C</text>
+  <text x="666" y="299" class="note-r" fill="#a44f0d" font-weight="600">New writes → A / B</text>
+  <text x="666" y="312" class="note-r">C serves fallback reads</text>
+
+  <text x="104" y="338" class="row-lbl">Final (v5)</text>
+  <text x="104" y="350" class="row-sub">Retire C</text>
+  <rect x="116" y="324" width="270" height="28" rx="5" class="seg-a"/>
+  <text x="251" y="342" class="seg-txt" fill="#0a544a">Cluster A (50%)</text>
+  <rect x="386" y="324" width="270" height="28" rx="5" class="seg-b"/>
+  <text x="521" y="342" class="seg-txt" fill="#244a75">Cluster B (50%)</text>
+  <text x="666" y="337" class="note-r">C retired; accidental</text>
+  <text x="666" y="350" class="note-r">restart stays isolated</text>
+</svg>

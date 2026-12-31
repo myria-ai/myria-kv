@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 412" width="820" height="412" role="img" aria-label="Myria-KV 跨分片 Lease-LRU 归并淘汰机制图">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .zone-a { fill: #f3f9f7; stroke: #7db4a9; stroke-width: 1.4; }
+    .zone-b { fill: #f4f7fc; stroke: #8aa8cc; stroke-width: 1.4; }
+    .zone-c { fill: #fdf8f2; stroke: #d8a679; stroke-width: 1.4; }
+    .zone-hd { font-size: 12px; font-weight: 700; }
+    .hd-a { fill: #0d6b5f; }
+    .hd-b { fill: #244a75; }
+    .hd-c { fill: #a44f0d; }
+
+    .card { fill: #ffffff; stroke: #c5d1cc; stroke-width: 1.1; }
+    .node-hot { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.3; }
+    .node-cold { fill: #fff3e6; stroke: #c26316; stroke-width: 1.5; }
+    .node-mid { fill: #ffffff; stroke: #9bb5ae; stroke-width: 1.1; }
+    .node-pend { fill: #f5f2fa; stroke: #7c5fa8; stroke-width: 1.2; }
+    .heap-top { fill: #fff0e2; stroke: #c26316; stroke-width: 1.6; }
+    .heap-item { fill: #ffffff; stroke: #8aa8cc; stroke-width: 1.2; }
+    .badge { fill: #e6f4f0; stroke: #7db4a9; stroke-width: 1; }
+    .badge-warn { fill: #fff5e6; stroke: #d8a679; stroke-width: 1; }
+
+    .h4 { fill: #17231f; font-size: 11.2px; font-weight: 700; }
+    .lbl { fill: #2d3e38; font-size: 10.4px; font-weight: 600; text-anchor: middle; }
+    .desc { fill: #53635d; font-size: 9.8px; }
+    .desc-c { fill: #53635d; font-size: 9.8px; text-anchor: middle; }
+    .edge-a { stroke: #0d6b5f; stroke-width: 1.6; fill: none; }
+    .edge-b { stroke: #2f5b8f; stroke-width: 1.6; fill: none; }
+    .edge-c { stroke: #c26316; stroke-width: 1.7; fill: none; }
+    .edge-lbl { font-size: 10px; font-weight: 600; text-anchor: middle; }
+  </style>
+
+  <defs>
+    <marker id="arr-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/></marker>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2f5b8f"/></marker>
+    <marker id="arr-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#c26316"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="410" rx="12" class="canvas"/>
+  <text x="22" y="27" class="title">跨分片 Lease-LRU 归并淘汰机制</text>
+  <text x="22" y="44" class="subtitle">分片独立冷热链表 · 热读低频更新且不改堆 · 表头小顶堆按时间窗口 δ 并行批量淘汰</text>
+
+  <!-- Clean return curve above Zone 2 & Zone 3 -->
+  <path d="M 686,84 Q 564,54 446,84" class="edge-a" marker-end="url(#arr-a)"/>
+  <text x="564" y="65" class="edge-lbl" fill="#0d6b5f">淘汰后新表头 (115s / 135s) 重新入堆</text>
+
+  <!-- Zone 1: Per-Shard ObjectMap -->
+  <rect x="18" y="88" width="286" height="306" rx="10" class="zone-a"/>
+  <text x="32" y="109" class="zone-hd hd-a">① 分片内独立冷热链表</text>
+
+  <!-- Shard 0 LRU -->
+  <rect x="30" y="120" width="262" height="78" rx="7" class="card"/>
+  <text x="40" y="137" class="h4">Shard 0 淘汰链表（头最旧 → 尾最新）</text>
+  <rect x="40" y="146" width="46" height="22" rx="5" class="node-cold"/>
+  <text x="63" y="161" class="lbl mono">100s</text>
+  <path d="M 88,157 L 103,157" class="edge-a" marker-end="url(#arr-a)"/>
+  <rect x="106" y="146" width="46" height="22" rx="5" class="node-mid"/>
+  <text x="129" y="161" class="lbl mono">115s</text>
+  <path d="M 154,157 L 169,157" class="edge-a" marker-end="url(#arr-a)"/>
+  <rect x="172" y="146" width="46" height="22" rx="5" class="node-mid"/>
+  <text x="195" y="161" class="lbl mono">128s</text>
+  <path d="M 220,157 L 235,157" class="edge-a" marker-end="url(#arr-a)"/>
+  <rect x="238" y="146" width="44" height="22" rx="5" class="node-hot"/>
+  <text x="260" y="161" class="lbl mono">160s</text>
+  <!-- Read touch curve + centered label -->
+  <path d="M 129,169 Q 195,184 256,170" class="edge-a" marker-end="url(#arr-a)"/>
+  <text x="161" y="193" class="desc-c" fill="#0d6b5f">仅跨短时间格才移尾（不通知全局堆）</text>
+
+  <!-- Shard 1 LRU -->
+  <rect x="30" y="206" width="262" height="56" rx="7" class="card"/>
+  <text x="40" y="222" class="h4">Shard 1 淘汰链表</text>
+  <rect x="40" y="230" width="46" height="22" rx="5" class="node-cold"/>
+  <text x="63" y="245" class="lbl mono">105s</text>
+  <path d="M 88,241 L 103,241" class="edge-a" marker-end="url(#arr-a)"/>
+  <rect x="106" y="230" width="46" height="22" rx="5" class="node-mid"/>
+  <text x="129" y="245" class="lbl mono">135s</text>
+  <path d="M 154,241 L 169,241" class="edge-a" marker-end="url(#arr-a)"/>
+  <rect x="172" y="230" width="46" height="22" rx="5" class="node-hot"/>
+  <text x="195" y="245" class="lbl mono">150s</text>
+  <text x="255" y="245" class="desc-c">... 共 N 分片</text>
+
+  <!-- Pending & Pinned bypass -->
+  <rect x="30" y="270" width="262" height="56" rx="7" class="node-pend"/>
+  <text x="40" y="287" class="h4" fill="#5b3e8a">不可淘汰对象旁路队列</text>
+  <text x="40" y="303" class="desc">引用中 / 异步落盘 / 软固定对象直接移出</text>
+  <text x="40" y="317" class="desc">不挡表头、不空扫；条件解除后自动归队</text>
+
+  <!-- Slot encoding pill -->
+  <rect x="30" y="336" width="262" height="46" rx="7" class="badge"/>
+  <text x="161" y="354" class="lbl" fill="#0a544a">仅内存副本占链表节点，纯盘对象零开销</text>
+  <text x="161" y="370" class="desc-c">三链共享稳定索引 · O(1) 换链 · 零元数据膨胀</text>
+
+  <!-- Zone 2: Global Head Min-Heap -->
+  <rect x="342" y="88" width="198" height="306" rx="10" class="zone-b"/>
+  <text x="356" y="109" class="zone-hd hd-b">② 表头小顶堆归并</text>
+  <text x="356" y="126" class="desc">仅存各非空链最旧表头</text>
+
+  <rect x="358" y="138" width="166" height="38" rx="7" class="heap-top"/>
+  <text x="441" y="154" class="lbl" fill="#a44f0d">堆顶：(100s, Shard 0)</text>
+  <text x="441" y="169" class="desc-c">命中本轮上界 ≤ 110s</text>
+
+  <rect x="358" y="184" width="166" height="38" rx="7" class="heap-top"/>
+  <text x="441" y="200" class="lbl" fill="#a44f0d">(105s, Shard 1)</text>
+  <text x="441" y="215" class="desc-c">命中本轮上界 ≤ 110s</text>
+
+  <rect x="358" y="230" width="166" height="36" rx="7" class="heap-item"/>
+  <text x="441" y="246" class="lbl">(120s, Shard 2)</text>
+  <text x="441" y="259" class="desc-c">留待下一轮</text>
+
+  <rect x="354" y="280" width="174" height="102" rx="7" class="card"/>
+  <text x="364" y="298" class="h4" fill="#244a75">按时间窗口 δ 批量成轮</text>
+  <text x="364" y="316" class="desc">本轮上界 = 堆顶 + δ（10s）</text>
+  <text x="364" y="332" class="desc">本例：100 + 10 = 110s</text>
+  <text x="364" y="350" class="desc">• 一次弹出窗口内全部表头</text>
+  <text x="364" y="366" class="desc">• 跨分片误差 ≤ δ + 1 格</text>
+
+  <!-- Zone 3: Parallel Workers -->
+  <rect x="578" y="88" width="224" height="306" rx="10" class="zone-c"/>
+  <text x="592" y="109" class="zone-hd hd-c">③ 多线程按分片并行淘汰</text>
+
+  <rect x="590" y="122" width="200" height="66" rx="7" class="card"/>
+  <text x="600" y="140" class="h4">Worker 0（独占锁 Shard 0）</text>
+  <text x="600" y="156" class="desc">1. 延迟校验：表头若被热读移走</text>
+  <text x="600" y="170" class="desc">   按新头重判或直接放回堆</text>
+  <text x="600" y="183" class="desc">2. 淘汰 100s，遇 115s &gt; 110s 停</text>
+
+  <rect x="590" y="198" width="200" height="58" rx="7" class="card"/>
+  <text x="600" y="216" class="h4">Worker 1（独占锁 Shard 1）</text>
+  <text x="600" y="233" class="desc">同 shard 恒落同一 worker 无互撞</text>
+  <text x="600" y="247" class="desc">淘汰 105s，遇 135s &gt; 110s 停</text>
+
+  <rect x="590" y="268" width="200" height="56" rx="7" class="badge-warn"/>
+  <text x="600" y="286" class="h4" fill="#a44f0d">单次持锁上限（默认 256 对象）</text>
+  <text x="600" y="302" class="desc">突发写入到限立让锁给在线查询</text>
+  <text x="600" y="316" class="desc">未完链表同轮重新入堆分片消化</text>
+
+  <rect x="590" y="334" width="200" height="48" rx="7" class="badge"/>
+  <text x="600" y="352" class="h4" fill="#0a544a">切主冷启动防误杀</text>
+  <text x="600" y="368" class="desc">受低水位字节约束，绝不误杀全库</text>
+
+  <!-- Straight connectors -->
+  <path d="M 304,157 L 352,157" class="edge-b" marker-end="url(#arr-b)"/>
+  <text x="323" y="150" class="edge-lbl" fill="#244a75">表头</text>
+  <path d="M 304,203 L 352,203" class="edge-b" marker-end="url(#arr-b)"/>
+
+  <path d="M 526,157 L 584,157" class="edge-c" marker-end="url(#arr-c)"/>
+  <text x="559" y="150" class="edge-lbl" fill="#a44f0d">批量弹出</text>
+  <path d="M 526,203 L 584,220" class="edge-c" marker-end="url(#arr-c)"/>
+</svg>

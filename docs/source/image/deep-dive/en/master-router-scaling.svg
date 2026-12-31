@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 355" width="820" height="355" role="img" aria-label="Multi-Master Horizontal Scaling: Dual Vnode Ownership and Foreground Routing">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .zone-l { fill: #f4f7fc; stroke: #8aa8cc; stroke-width: 1.4; }
+    .zone-r { fill: #f3f9f7; stroke: #7db4a9; stroke-width: 1.4; }
+    .card { fill: #ffffff; stroke: #c5d1cc; stroke-width: 1.2; }
+    .v-norm { fill: #ffffff; stroke: #8aa8cc; stroke-width: 1.2; }
+    .v-move { fill: #fff6e5; stroke: #c26316; stroke-width: 1.5; }
+    .op-put { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.4; }
+    .op-get { fill: #eef4fb; stroke: #2f5b8f; stroke-width: 1.4; }
+    .op-del { fill: #f6f1fb; stroke: #7c5fa8; stroke-width: 1.3; }
+    .foot { fill: #f7faf9; stroke: #cfd9d5; stroke-width: 1.1; }
+
+    .zhd-l { fill: #244a75; font-size: 11.8px; font-weight: 700; }
+    .zhd-r { fill: #0a544a; font-size: 11.8px; font-weight: 700; }
+    .h4 { fill: #17231f; font-size: 10.8px; font-weight: 700; }
+    .h4-c { fill: #17231f; font-size: 10.8px; font-weight: 700; text-anchor: middle; }
+    .desc { fill: #53635d; font-size: 9.5px; }
+    .desc-c { fill: #53635d; font-size: 9.5px; text-anchor: middle; }
+    .edge-b { stroke: #2f5b8f; stroke-width: 1.8; fill: none; }
+  </style>
+
+  <defs>
+    <marker id="mb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2f5b8f"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="353" rx="12" class="canvas"/>
+  <text x="22" y="28" class="title">Multi-Master Elasticity: Dual Vnode Ownership &amp; Foreground Routing</text>
+  <text x="22" y="45" class="subtitle">Scale-out &amp; scale-in share one mechanism: client-embedded routing (no proxy hop) · 4096 vnodes · fallback read during transition</text>
+
+  <rect x="20" y="62" width="276" height="232" rx="10" class="zone-l"/>
+  <text x="34" y="83" class="zhd-l">1. Orthogonal Hash &amp; Transition Table</text>
+
+  <rect x="34" y="94" width="248" height="50" rx="7" class="card"/>
+  <text x="158" y="113" class="h4-c" fill="#244a75">Single Key Hash (Orthogonal Bits)</text>
+  <text x="158" y="132" class="desc-c">High 12 bits → Vnode [0..4095] · Low bits → Shard</text>
+
+  <rect x="34" y="156" width="248" height="48" rx="7" class="v-norm"/>
+  <text x="46" y="175" class="h4">Unmoved Vnode Range</text>
+  <text x="46" y="193" class="desc mono">vnode [0..2730] → owner: A</text>
+
+  <rect x="34" y="214" width="248" height="68" rx="7" class="v-move"/>
+  <text x="46" y="233" class="h4" fill="#a44f0d">Migrating Vnode Range (Scale-Out / In)</text>
+  <text x="46" y="250" class="desc mono">vnode [2731..4095] → new owner: B</text>
+  <text x="46" y="266" class="desc mono" fill="#a44f0d">previous owner: A</text>
+
+  <rect x="336" y="62" width="464" height="232" rx="10" class="zone-r"/>
+  <text x="350" y="83" class="zhd-r">2. Foreground Request Handling on Migrating Vnodes</text>
+
+  <rect x="350" y="96" width="436" height="52" rx="7" class="op-put"/>
+  <text x="364" y="115" class="h4" fill="#0a544a">Write (Put) → New Owner Only</text>
+  <text x="364" y="135" class="desc">New cluster warms naturally on scale-out; draining cluster stops new writes on scale-in</text>
+
+  <rect x="350" y="158" width="436" height="68" rx="7" class="op-get"/>
+  <text x="364" y="177" class="h4" fill="#244a75">Read / Lookup (Exist / Get) → Query New Owner, Fallback on Miss</text>
+  <text x="364" y="196" class="desc">1. Prefer new owner when present on both; query previous only for missing subset</text>
+  <text x="364" y="213" class="desc" fill="#0a544a">2. Once located, client data plane reads directly cross-cluster via RDMA / TCP (no migration)</text>
+
+  <rect x="350" y="236" width="436" height="46" rx="7" class="op-del"/>
+  <text x="364" y="255" class="h4" fill="#5b3e8a">Delete (Remove / RemoveAll) → Dual Delete on Both Owners</text>
+  <text x="364" y="272" class="desc">Old entries are neither copied nor swept; drop previous atomically after natural aging</text>
+
+  <path d="M 296,178 L 331,178" class="edge-b" marker-end="url(#mb)"/>
+
+  <rect x="20" y="306" width="780" height="34" rx="7" class="foot"/>
+  <text x="410" y="327" class="desc-c" fill="#3b4a45">Blast-radius isolation: Independent HA &amp; etcd per cluster · Root etcd stores rarely changed vnode table · Reusable standalone C library</text>
+</svg>

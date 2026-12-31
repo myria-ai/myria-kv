@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 265" width="820" height="265" role="img" aria-label="TP/MLA Concurrent SSD Read Coalescing">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .rank { fill: #eef4fb; stroke: #2f5b8f; stroke-width: 1.3; }
+    .coal { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.6; }
+    .ssd { fill: #f6f1fb; stroke: #7c5fa8; stroke-width: 1.6; }
+    .fan { fill: #fff6e5; stroke: #c26316; stroke-width: 1.5; }
+    .foot { fill: #f7faf9; stroke: #cfd9d5; stroke-width: 1; }
+
+    .h3 { fill: #15201c; font-size: 11.6px; font-weight: 700; text-anchor: middle; }
+    .lbl { fill: #1e2d28; font-size: 10.2px; font-weight: 600; text-anchor: middle; }
+    .desc { fill: #53635d; font-size: 9.4px; text-anchor: middle; }
+
+    .arr-b { stroke: #2f5b8f; stroke-width: 1.5; fill: none; }
+    .arr-a { stroke: #0d6b5f; stroke-width: 2.2; fill: none; }
+    .arr-c { stroke: #c26316; stroke-width: 1.6; fill: none; }
+  </style>
+
+  <defs>
+    <marker id="mb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2f5b8f"/></marker>
+    <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/></marker>
+    <marker id="mc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#c26316"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="263" rx="12" class="canvas"/>
+  <text x="22" y="28" class="title">TP / MLA Read-Amplification Control: Batch SSD Read Coalescing</text>
+  <text x="22" y="45" class="subtitle">Co-located ranks collapse into 1 physical SSD read with 256 KiB parallel fan-out (up to 1/8 at TP=8, ~1/7 in production)</text>
+
+  <rect x="20" y="68" width="110" height="28" rx="6" class="rank"/>
+  <text x="75" y="86" class="lbl" fill="#244a75">TP Rank 0</text>
+  <rect x="20" y="102" width="110" height="28" rx="6" class="rank"/>
+  <text x="75" y="120" class="lbl" fill="#244a75">TP Rank 1</text>
+  <text x="75" y="148" class="lbl" fill="#5c6d67">⋮</text>
+  <rect x="20" y="160" width="110" height="28" rx="6" class="rank"/>
+  <text x="75" y="178" class="lbl" fill="#244a75">TP Rank 7</text>
+
+  <rect x="176" y="78" width="182" height="102" rx="9" class="coal"/>
+  <text x="267" y="102" class="h3" fill="#0a544a">Client Read Coalescer</text>
+  <text x="267" y="121" class="desc">Deduplicate by (key, size) batch</text>
+  <text x="267" y="137" class="desc">Elect 1 leader to issue SSD read</text>
+  <text x="267" y="153" class="desc">Waiter coroutines suspend cleanly</text>
+  <text x="267" y="169" class="desc" fill="#0d6b5f">Enabled by default</text>
+
+  <rect x="412" y="86" width="150" height="86" rx="9" class="ssd"/>
+  <text x="487" y="112" class="h3" fill="#5b3e8a">Single Physical Read</text>
+  <text x="487" y="131" class="desc">Local zero-copy NVMe</text>
+  <text x="487" y="148" class="desc">or 1 remote SSD Push</text>
+
+  <rect x="614" y="78" width="186" height="102" rx="9" class="fan"/>
+  <text x="707" y="102" class="h3" fill="#a44f0d">256 KiB Striped Fan-Out</text>
+  <text x="707" y="121" class="desc">Dedicated host copy thread pool</text>
+  <text x="707" y="137" class="desc">Never blocks event-loop threads</text>
+  <text x="707" y="153" class="desc">All 8 ranks receive data together</text>
+  <text x="707" y="169" class="desc" fill="#a44f0d">Safe fallback on leader failure</text>
+
+  <path d="M 130,82 Q 152,82 171,106" class="arr-b" marker-end="url(#mb)"/>
+  <path d="M 130,116 L 171,124" class="arr-b" marker-end="url(#mb)"/>
+  <path d="M 130,174 Q 152,174 171,150" class="arr-b" marker-end="url(#mb)"/>
+
+  <path d="M 358,129 L 407,129" class="arr-a" marker-end="url(#ma)"/>
+  <text x="383" y="121" class="lbl" fill="#0a544a">1× IO</text>
+
+  <path d="M 562,129 L 609,129" class="arr-c" marker-end="url(#mc)"/>
+  <text x="586" y="121" class="lbl" fill="#a44f0d">Fan-out</text>
+
+  <rect x="20" y="206" width="780" height="40" rx="7" class="foot"/>
+  <text x="410" y="223" class="lbl" fill="#3b4a45">Strict Isolation: Coalesces Foreground Normal SSD Reads Only</text>
+  <text x="410" y="238" class="desc">Excludes background low-priority reads, EC degraded decodes, and hedged reads to avoid priority inversion</text>
+</svg>

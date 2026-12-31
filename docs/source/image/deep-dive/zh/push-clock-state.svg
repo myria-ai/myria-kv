@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 275" width="820" height="275" role="img" aria-label="Myria-KV 时钟安全 Push 跨机时钟差追踪状态机">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .st-unknown { fill: #f1f5f4; stroke: #5c6d67; stroke-width: 2; }
+    .st-stable { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 2; }
+    .st-unstable { fill: #fff6e5; stroke: #c26316; stroke-width: 2; }
+
+    .st-name { font-size: 14px; font-weight: 700; text-anchor: middle; }
+    .st-name-unknown { fill: #3b4a45; }
+    .st-name-stable { fill: #0a544a; }
+    .st-name-unstable { fill: #9a4b0b; }
+
+    .st-desc { fill: #4a5a54; font-size: 10.5px; text-anchor: middle; }
+
+    .arc-start { stroke: #24352f; stroke-width: 1.8; fill: none; }
+    .arc-ok { stroke: #0d6b5f; stroke-width: 1.8; fill: none; }
+    .arc-warn { stroke: #c26316; stroke-width: 1.8; fill: none; }
+
+    .lbl-ok { fill: #0d6b5f; font-size: 11px; font-weight: 600; text-anchor: middle; }
+    .lbl-warn { fill: #a44f0d; font-size: 11px; font-weight: 600; text-anchor: middle; }
+  </style>
+
+  <defs>
+    <marker id="arr-start" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#24352f"/>
+    </marker>
+    <marker id="arr-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/>
+    </marker>
+    <marker id="arr-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#c26316"/>
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="273" rx="12" class="canvas"/>
+  <text x="22" y="29" class="title">Push 跨机时钟差追踪状态机</text>
+  <text x="22" y="46" class="subtitle">不要求两机墙钟绝对一致，只要求时钟差稳定；一旦检测到跳变立即降级 Pull 守住内存安全</text>
+
+  <!-- Start dot -->
+  <circle cx="52" cy="152" r="7.5" fill="#24352f"/>
+  <path d="M 60,152 L 106,152" class="arc-start" marker-end="url(#arr-start)"/>
+
+  <!-- State 1: Unknown -->
+  <circle cx="170" cy="152" r="56" class="st-unknown"/>
+  <text x="170" y="138" class="st-name st-name-unknown">未知</text>
+  <text x="170" y="157" class="st-desc">初始采样</text>
+  <text x="170" y="173" class="st-desc">采样前走 Pull</text>
+
+  <!-- State 2: Stable (Push) -->
+  <circle cx="436" cy="152" r="56" class="st-stable"/>
+  <text x="436" y="138" class="st-name st-name-stable">稳定</text>
+  <text x="436" y="157" class="st-desc">启用安全 Push</text>
+  <text x="436" y="173" class="st-desc">换算对端截止线</text>
+
+  <!-- State 3: Unstable (Fallback Pull) -->
+  <circle cx="702" cy="152" r="56" class="st-unstable"/>
+  <text x="702" y="138" class="st-name st-name-unstable">不稳定</text>
+  <text x="702" y="157" class="st-desc">自动降级 Pull</text>
+  <text x="702" y="173" class="st-desc">规避越界写风险</text>
+
+  <!-- Curved transitions -->
+  <!-- Unknown -> Stable (gentle arch) -->
+  <path d="M 228,148 Q 303,128 376,148" class="arc-ok" marker-end="url(#arr-ok)"/>
+  <text x="303" y="122" class="lbl-ok">连续时钟采样样本一致</text>
+
+  <!-- Stable -> Unstable (upper smooth curve) -->
+  <path d="M 484,121 Q 569,68 651,119" class="arc-warn" marker-end="url(#arr-warn)"/>
+  <text x="569" y="82" class="lbl-warn">时钟差漂移 / 任一端本机跳变</text>
+
+  <!-- Unstable -> Stable (lower smooth curve) -->
+  <path d="M 654,183 Q 569,236 487,185" class="arc-ok" marker-end="url(#arr-ok)"/>
+  <text x="569" y="229" class="lbl-ok">观察期恢复连续一致样本</text>
+</svg>

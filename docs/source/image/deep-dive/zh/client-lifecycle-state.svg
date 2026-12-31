@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 315" width="820" height="315" role="img" aria-label="Myria-KV 四状态客户端生命周期状态机">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .st-healthy { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 2; }
+    .st-sub { fill: #fff6e5; stroke: #d48216; stroke-width: 2; }
+    .st-ttl { fill: #fdf0ea; stroke: #c24c16; stroke-width: 2; }
+    .st-delist-outer { fill: none; stroke: #5c6d67; stroke-width: 1.5; }
+    .st-delist { fill: #f1f5f4; stroke: #5c6d67; stroke-width: 2; }
+
+    .st-name { font-size: 13px; font-weight: 700; text-anchor: middle; }
+    .st-name-healthy { fill: #0a544a; }
+    .st-name-sub { fill: #9a5805; }
+    .st-name-ttl { fill: #9c380b; }
+    .st-name-delist { fill: #3b4a45; }
+
+    .st-desc { fill: #4a5a54; font-size: 10px; text-anchor: middle; }
+
+    .arc-warn { stroke: #c26316; stroke-width: 1.75; fill: none; }
+    .arc-ok { stroke: #0d6b5f; stroke-width: 1.75; fill: none; }
+    .arc-end { stroke: #5c6d67; stroke-width: 1.75; fill: none; }
+    .arc-start { stroke: #24352f; stroke-width: 1.75; fill: none; }
+
+    .lbl-warn { fill: #a44f0d; font-size: 10.8px; font-weight: 600; text-anchor: middle; }
+    .lbl-ok { fill: #0d6b5f; font-size: 10.8px; font-weight: 600; text-anchor: middle; }
+    .lbl-end { fill: #4a5a54; font-size: 10.5px; font-weight: 600; text-anchor: middle; }
+  </style>
+
+  <defs>
+    <marker id="arr-start" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#24352f"/>
+    </marker>
+    <marker id="arr-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#c26316"/>
+    </marker>
+    <marker id="arr-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/>
+    </marker>
+    <marker id="arr-end" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#5c6d67"/>
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="313" rx="12" class="canvas"/>
+  <text x="22" y="29" class="title">四状态客户端生命周期状态机</text>
+  <text x="22" y="46" class="subtitle">秒级屏蔽亚健康节点，同时为重启节点保留 SSD 元数据实现零全盘重扫回归</text>
+
+  <!-- Start dot -->
+  <circle cx="42" cy="155" r="7" fill="#24352f"/>
+  <path d="M 50,155 L 79,155" class="arc-start" marker-end="url(#arr-start)"/>
+
+  <!-- State 1: Healthy -->
+  <circle cx="138" cy="155" r="54" class="st-healthy"/>
+  <text x="138" y="148" class="st-name st-name-healthy">Healthy</text>
+  <text x="138" y="166" class="st-desc">正常读写与分配</text>
+
+  <!-- State 2: Sub-healthy -->
+  <circle cx="336" cy="155" r="54" class="st-sub"/>
+  <text x="336" y="141" class="st-name st-name-sub">Sub-healthy</text>
+  <text x="336" y="159" class="st-desc">停分配 · 读降权</text>
+  <text x="336" y="174" class="st-desc">群体事件防误判</text>
+
+  <!-- State 3: TTL-expired -->
+  <circle cx="534" cy="155" r="54" class="st-ttl"/>
+  <text x="534" y="141" class="st-name st-name-ttl">TTL-expired</text>
+  <text x="534" y="159" class="st-desc">释放内存副本</text>
+  <text x="534" y="174" class="st-desc">保留 SSD 元数据</text>
+
+  <!-- State 4: Delisted (double circle terminal state) -->
+  <circle cx="732" cy="155" r="54" class="st-delist-outer"/>
+  <circle cx="732" cy="155" r="48" class="st-delist"/>
+  <text x="732" y="148" class="st-name st-name-delist">Delisted</text>
+  <text x="732" y="166" class="st-desc">除名并清理元数据</text>
+
+  <!-- Curved transitions -->
+  <!-- Healthy -> Sub-healthy -->
+  <path d="M 184,125 Q 237,84 288,123" class="arc-warn" marker-end="url(#arr-warn)"/>
+  <text x="237" y="93" class="lbl-warn">心跳失联 &gt; 3 s</text>
+
+  <!-- Sub-healthy -> Healthy -->
+  <path d="M 290,185 Q 237,226 186,187" class="arc-ok" marker-end="url(#arr-ok)"/>
+  <text x="237" y="221" class="lbl-ok">心跳恢复</text>
+
+  <!-- Sub-healthy -> TTL-expired -->
+  <path d="M 391,151 Q 435,134 476,151" class="arc-warn" marker-end="url(#arr-warn)"/>
+  <text x="435" y="131" class="lbl-warn">超心跳租约</text>
+
+  <!-- TTL-expired -> Healthy (wide smooth bottom arc) -->
+  <path d="M 504,200 Q 336,306 171,202" class="arc-ok" marker-end="url(#arr-ok)"/>
+  <text x="336" y="276" class="lbl-ok">同实例重启回归（零全盘重扫）</text>
+
+  <!-- TTL-expired -> Delisted -->
+  <path d="M 589,151 Q 633,134 674,151" class="arc-end" marker-end="url(#arr-end)"/>
+  <text x="633" y="119" class="lbl-end">超保留窗</text>
+  <text x="633" y="133" class="lbl-end">或新实例顶替</text>
+</svg>

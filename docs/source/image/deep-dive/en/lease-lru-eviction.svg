@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 412" width="820" height="412" role="img" aria-label="Cross-Shard Lease-LRU Merge Eviction">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .zone-a { fill: #f3f9f7; stroke: #7db4a9; stroke-width: 1.4; }
+    .zone-b { fill: #f4f7fc; stroke: #8aa8cc; stroke-width: 1.4; }
+    .zone-c { fill: #fdf8f2; stroke: #d8a679; stroke-width: 1.4; }
+    .zone-hd { font-size: 11.8px; font-weight: 700; }
+    .hd-a { fill: #0d6b5f; }
+    .hd-b { fill: #244a75; }
+    .hd-c { fill: #a44f0d; }
+
+    .card { fill: #ffffff; stroke: #c5d1cc; stroke-width: 1.1; }
+    .node-hot { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.3; }
+    .node-cold { fill: #fff3e6; stroke: #c26316; stroke-width: 1.5; }
+    .node-mid { fill: #ffffff; stroke: #9bb5ae; stroke-width: 1.1; }
+    .node-pend { fill: #f5f2fa; stroke: #7c5fa8; stroke-width: 1.2; }
+    .heap-top { fill: #fff0e2; stroke: #c26316; stroke-width: 1.6; }
+    .heap-item { fill: #ffffff; stroke: #8aa8cc; stroke-width: 1.2; }
+    .badge { fill: #e6f4f0; stroke: #7db4a9; stroke-width: 1; }
+    .badge-warn { fill: #fff5e6; stroke: #d8a679; stroke-width: 1; }
+
+    .h4 { fill: #17231f; font-size: 10.8px; font-weight: 700; }
+    .lbl { fill: #2d3e38; font-size: 10.2px; font-weight: 600; text-anchor: middle; }
+    .desc { fill: #53635d; font-size: 9.5px; }
+    .desc-c { fill: #53635d; font-size: 9.5px; text-anchor: middle; }
+    .edge-a { stroke: #0d6b5f; stroke-width: 1.6; fill: none; }
+    .edge-b { stroke: #2f5b8f; stroke-width: 1.6; fill: none; }
+    .edge-c { stroke: #c26316; stroke-width: 1.7; fill: none; }
+    .edge-lbl { font-size: 9.8px; font-weight: 600; text-anchor: middle; }
+  </style>
+
+  <defs>
+    <marker id="arr-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/></marker>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2f5b8f"/></marker>
+    <marker id="arr-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#c26316"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="410" rx="12" class="canvas"/>
+  <text x="22" y="27" class="title">Cross-Shard Lease-LRU Merge Eviction</text>
+  <text x="22" y="44" class="subtitle">Per-shard LRU lists · Coarsened read touches never mutate heap · Head min-heap pops batches per window δ</text>
+
+  <path d="M 686,84 Q 564,54 446,84" class="edge-a" marker-end="url(#arr-a)"/>
+  <text x="564" y="65" class="edge-lbl" fill="#0d6b5f">Re-push new shard heads (115s / 135s) after round</text>
+
+  <!-- Zone 1 -->
+  <rect x="18" y="88" width="286" height="306" rx="10" class="zone-a"/>
+  <text x="32" y="109" class="zone-hd hd-a">1. Per-Shard LRU Lists</text>
+
+  <rect x="30" y="120" width="262" height="78" rx="7" class="card"/>
+  <text x="40" y="137" class="h4">Shard 0 List (oldest head → newest tail)</text>
+  <rect x="40" y="146" width="46" height="22" rx="5" class="node-cold"/>
+  <text x="63" y="161" class="lbl mono">100s</text>
+  <path d="M 88,157 L 103,157" class="edge-a" marker-end="url(#arr-a)"/>
+  <rect x="106" y="146" width="46" height="22" rx="5" class="node-mid"/>
+  <text x="129" y="161" class="lbl mono">115s</text>
+  <path d="M 154,157 L 169,157" class="edge-a" marker-end="url(#arr-a)"/>
+  <rect x="172" y="146" width="46" height="22" rx="5" class="node-mid"/>
+  <text x="195" y="161" class="lbl mono">128s</text>
+  <path d="M 220,157 L 235,157" class="edge-a" marker-end="url(#arr-a)"/>
+  <rect x="238" y="146" width="44" height="22" rx="5" class="node-hot"/>
+  <text x="260" y="161" class="lbl mono">160s</text>
+  <path d="M 129,169 Q 195,184 256,170" class="edge-a" marker-end="url(#arr-a)"/>
+  <text x="161" y="193" class="desc-c" fill="#0d6b5f">Move to tail only across time bucket (no heap lock)</text>
+
+  <rect x="30" y="206" width="262" height="56" rx="7" class="card"/>
+  <text x="40" y="222" class="h4">Shard 1 List</text>
+  <rect x="40" y="230" width="46" height="22" rx="5" class="node-cold"/>
+  <text x="63" y="245" class="lbl mono">105s</text>
+  <path d="M 88,241 L 103,241" class="edge-a" marker-end="url(#arr-a)"/>
+  <rect x="106" y="230" width="46" height="22" rx="5" class="node-mid"/>
+  <text x="129" y="245" class="lbl mono">135s</text>
+  <path d="M 154,241 L 169,241" class="edge-a" marker-end="url(#arr-a)"/>
+  <rect x="172" y="230" width="46" height="22" rx="5" class="node-hot"/>
+  <text x="195" y="245" class="lbl mono">150s</text>
+  <text x="255" y="245" class="desc-c">... N shards</text>
+
+  <rect x="30" y="270" width="262" height="56" rx="7" class="node-pend"/>
+  <text x="40" y="287" class="h4" fill="#5b3e8a">Side-Queue for Non-Evictable Keys</text>
+  <text x="40" y="303" class="desc">Referenced / offloading / pinned keys parked aside</text>
+  <text x="40" y="317" class="desc">Never block head; rejoin in O(1) once eligible</text>
+
+  <rect x="30" y="336" width="262" height="46" rx="7" class="badge"/>
+  <text x="161" y="354" class="lbl" fill="#0a544a">Only DRAM replicas take nodes; SSD-only = 0 B</text>
+  <text x="161" y="370" class="desc-c">Shared index pool · O(1) list move · Zero bloat</text>
+
+  <!-- Zone 2 -->
+  <rect x="342" y="88" width="198" height="306" rx="10" class="zone-b"/>
+  <text x="356" y="109" class="zone-hd hd-b">2. Head-Only Min-Heap</text>
+  <text x="356" y="126" class="desc">Tracks only 1 oldest head per shard</text>
+
+  <rect x="358" y="138" width="166" height="38" rx="7" class="heap-top"/>
+  <text x="441" y="154" class="lbl" fill="#a44f0d">Top: (100s, Shard 0)</text>
+  <text x="441" y="169" class="desc-c">Within cutoff ≤ 110s</text>
+
+  <rect x="358" y="184" width="166" height="38" rx="7" class="heap-top"/>
+  <text x="441" y="200" class="lbl" fill="#a44f0d">(105s, Shard 1)</text>
+  <text x="441" y="215" class="desc-c">Within cutoff ≤ 110s</text>
+
+  <rect x="358" y="230" width="166" height="36" rx="7" class="heap-item"/>
+  <text x="441" y="246" class="lbl">(120s, Shard 2)</text>
+  <text x="441" y="259" class="desc-c">Deferred to next round</text>
+
+  <rect x="354" y="280" width="174" height="102" rx="7" class="card"/>
+  <text x="364" y="298" class="h4" fill="#244a75">Window-Batched Rounds (δ)</text>
+  <text x="364" y="316" class="desc">Cutoff = heap_top + δ (10s)</text>
+  <text x="364" y="332" class="desc">Example: 100 + 10 = 110s</text>
+  <text x="364" y="350" class="desc">• Pop all shards in window at once</text>
+  <text x="364" y="366" class="desc">• Cross-shard skew ≤ δ + 1 bucket</text>
+
+  <!-- Zone 3 -->
+  <rect x="578" y="88" width="224" height="306" rx="10" class="zone-c"/>
+  <text x="592" y="109" class="zone-hd hd-c">3. Parallel Shard Eviction</text>
+
+  <rect x="590" y="122" width="200" height="66" rx="7" class="card"/>
+  <text x="600" y="140" class="h4">Worker 0 (locks Shard 0)</text>
+  <text x="600" y="156" class="desc">1. Lazy re-check: if head got touched,</text>
+  <text x="600" y="170" class="desc">   re-evaluate or re-push to heap</text>
+  <text x="600" y="183" class="desc">2. Evict 100s; stop at 115s &gt; 110s</text>
+
+  <rect x="590" y="198" width="200" height="58" rx="7" class="card"/>
+  <text x="600" y="216" class="h4">Worker 1 (locks Shard 1)</text>
+  <text x="600" y="233" class="desc">Pinned shard → worker, zero conflict</text>
+  <text x="600" y="247" class="desc">Evict 105s; stop at 135s &gt; 110s</text>
+
+  <rect x="590" y="268" width="200" height="56" rx="7" class="badge-warn"/>
+  <text x="600" y="286" class="h4" fill="#a44f0d">Lock-Hold Budget (256 keys)</text>
+  <text x="600" y="302" class="desc">Yield shard lock promptly to queries</text>
+  <text x="600" y="316" class="desc">Unfinished shards re-enter next batch</text>
+
+  <rect x="590" y="334" width="200" height="48" rx="7" class="badge"/>
+  <text x="600" y="352" class="h4" fill="#0a544a">Failover Cold-Start Guard</text>
+  <text x="600" y="368" class="desc">Low-watermark byte cap avoids wipes</text>
+
+  <path d="M 304,157 L 352,157" class="edge-b" marker-end="url(#arr-b)"/>
+  <text x="323" y="150" class="edge-lbl" fill="#244a75">Heads</text>
+  <path d="M 304,203 L 352,203" class="edge-b" marker-end="url(#arr-b)"/>
+
+  <path d="M 526,157 L 584,157" class="edge-c" marker-end="url(#arr-c)"/>
+  <text x="559" y="150" class="edge-lbl" fill="#a44f0d">Batch Pop</text>
+  <path d="M 526,203 L 584,220" class="edge-c" marker-end="url(#arr-c)"/>
+</svg>

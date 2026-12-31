@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 265" width="820" height="265" role="img" aria-label="TP/MLA 并发 SSD 读方整批合并机制图">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .rank { fill: #eef4fb; stroke: #2f5b8f; stroke-width: 1.3; }
+    .coal { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.6; }
+    .ssd { fill: #f6f1fb; stroke: #7c5fa8; stroke-width: 1.6; }
+    .fan { fill: #fff6e5; stroke: #c26316; stroke-width: 1.5; }
+    .foot { fill: #f7faf9; stroke: #cfd9d5; stroke-width: 1; }
+
+    .h3 { fill: #15201c; font-size: 12px; font-weight: 700; text-anchor: middle; }
+    .lbl { fill: #1e2d28; font-size: 10.5px; font-weight: 600; text-anchor: middle; }
+    .desc { fill: #53635d; font-size: 9.8px; text-anchor: middle; }
+
+    .arr-b { stroke: #2f5b8f; stroke-width: 1.5; fill: none; }
+    .arr-a { stroke: #0d6b5f; stroke-width: 2.2; fill: none; }
+    .arr-c { stroke: #c26316; stroke-width: 1.6; fill: none; }
+  </style>
+
+  <defs>
+    <marker id="mb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2f5b8f"/></marker>
+    <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/></marker>
+    <marker id="mc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#c26316"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="263" rx="12" class="canvas"/>
+  <text x="22" y="28" class="title">TP / MLA 并发读放大治理：SSD 读方整批合并（Read Coalescing）</text>
+  <text x="22" y="45" class="subtitle">同机多 Rank 并发预取相同前缀自动合并为唯一 1 次盘读，经 256 KiB 条带并行扇出（TP=8 理想压至 1/8，实测约 1/7）</text>
+
+  <!-- Col 1: Ranks -->
+  <rect x="20" y="68" width="110" height="28" rx="6" class="rank"/>
+  <text x="75" y="86" class="lbl" fill="#244a75">TP Rank 0</text>
+  <rect x="20" y="102" width="110" height="28" rx="6" class="rank"/>
+  <text x="75" y="120" class="lbl" fill="#244a75">TP Rank 1</text>
+  <text x="75" y="148" class="lbl" fill="#5c6d67">⋮</text>
+  <rect x="20" y="160" width="110" height="28" rx="6" class="rank"/>
+  <text x="75" y="178" class="lbl" fill="#244a75">TP Rank 7</text>
+
+  <!-- Col 2: Coalescer -->
+  <rect x="176" y="78" width="182" height="102" rx="9" class="coal"/>
+  <text x="267" y="102" class="h3" fill="#0a544a">客户端读路径整批合并</text>
+  <text x="267" y="121" class="desc">按 Key 与长度签名去重</text>
+  <text x="267" y="137" class="desc">选举唯一代表发起读盘</text>
+  <text x="267" y="153" class="desc">其余并发协程挂起等待</text>
+  <text x="267" y="169" class="desc" fill="#0d6b5f">默认自动生效</text>
+
+  <!-- Col 3: Single SSD Read -->
+  <rect x="412" y="86" width="150" height="86" rx="9" class="ssd"/>
+  <text x="487" y="112" class="h3" fill="#5b3e8a">唯一 1 次物理盘读</text>
+  <text x="487" y="131" class="desc">本地 NVMe 零拷贝读</text>
+  <text x="487" y="148" class="desc">或单次远端 SSD Push</text>
+
+  <!-- Col 4: Fan-out Copy Pool -->
+  <rect x="614" y="78" width="186" height="102" rx="9" class="fan"/>
+  <text x="707" y="102" class="h3" fill="#a44f0d">256 KiB 条带并行扇出</text>
+  <text x="707" y="121" class="desc">独立拷贝线程池并发分发</text>
+  <text x="707" y="137" class="desc">不阻塞事件循环协程线程</text>
+  <text x="707" y="153" class="desc">全部 8 个 Rank 同步拿到数据</text>
+  <text x="707" y="169" class="desc" fill="#a44f0d">首读异常自动整批安全回退</text>
+
+  <!-- Smooth arrows -->
+  <path d="M 130,82 Q 152,82 171,106" class="arr-b" marker-end="url(#mb)"/>
+  <path d="M 130,116 L 171,124" class="arr-b" marker-end="url(#mb)"/>
+  <path d="M 130,174 Q 152,174 171,150" class="arr-b" marker-end="url(#mb)"/>
+
+  <path d="M 358,129 L 407,129" class="arr-a" marker-end="url(#ma)"/>
+  <text x="383" y="121" class="lbl" fill="#0a544a">1× IO</text>
+
+  <path d="M 562,129 L 609,129" class="arr-c" marker-end="url(#mc)"/>
+  <text x="586" y="121" class="lbl" fill="#a44f0d">扇出</text>
+
+  <!-- Footer boundary -->
+  <rect x="20" y="206" width="780" height="40" rx="7" class="foot"/>
+  <text x="410" y="223" class="lbl" fill="#3b4a45">严格隔离边界：仅合并前台正常 SSD 读</text>
+  <text x="410" y="238" class="desc">不侵入后台低优读、EC 降级解码读与对冲读，避免优先级反转或污染前台指标</text>
+</svg>

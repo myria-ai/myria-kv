@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 355" width="820" height="355" role="img" aria-label="Multi-Cluster Master Router 扩缩容路由原理与前台读写路径图">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .canvas { fill: #ffffff; stroke: #e3e8e6; stroke-width: 1; }
+    .title { fill: #15201c; font-size: 15.5px; font-weight: 700; }
+    .subtitle { fill: #5c6d67; font-size: 11px; }
+
+    .zone-l { fill: #f4f7fc; stroke: #8aa8cc; stroke-width: 1.4; }
+    .zone-r { fill: #f3f9f7; stroke: #7db4a9; stroke-width: 1.4; }
+    .card { fill: #ffffff; stroke: #c5d1cc; stroke-width: 1.2; }
+    .v-norm { fill: #ffffff; stroke: #8aa8cc; stroke-width: 1.2; }
+    .v-move { fill: #fff6e5; stroke: #c26316; stroke-width: 1.5; }
+    .op-put { fill: #e6f4f0; stroke: #0d6b5f; stroke-width: 1.4; }
+    .op-get { fill: #eef4fb; stroke: #2f5b8f; stroke-width: 1.4; }
+    .op-del { fill: #f6f1fb; stroke: #7c5fa8; stroke-width: 1.3; }
+    .foot { fill: #f7faf9; stroke: #cfd9d5; stroke-width: 1.1; }
+
+    .zhd-l { fill: #244a75; font-size: 12px; font-weight: 700; }
+    .zhd-r { fill: #0a544a; font-size: 12px; font-weight: 700; }
+    .h4 { fill: #17231f; font-size: 11.2px; font-weight: 700; }
+    .h4-c { fill: #17231f; font-size: 11.2px; font-weight: 700; text-anchor: middle; }
+    .desc { fill: #53635d; font-size: 9.8px; }
+    .desc-c { fill: #53635d; font-size: 9.8px; text-anchor: middle; }
+    .edge-a { stroke: #0d6b5f; stroke-width: 1.8; fill: none; }
+    .edge-b { stroke: #2f5b8f; stroke-width: 1.8; fill: none; }
+    .edge-c { stroke: #c26316; stroke-width: 1.7; stroke-dasharray: 4,3; fill: none; }
+  </style>
+
+  <defs>
+    <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0d6b5f"/></marker>
+    <marker id="mb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2f5b8f"/></marker>
+    <marker id="mc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#c26316"/></marker>
+  </defs>
+
+  <rect x="1" y="1" width="818" height="353" rx="12" class="canvas"/>
+  <text x="22" y="28" class="title">多 Master 集群扩缩容原理：Vnode 双归属与前台访问路径</text>
+  <text x="22" y="45" class="subtitle">扩缩容本质同一：客户端内嵌路由（无代理跳）· 仅转移 4096 槽位归属 · 过渡期靠旧属主兜底读</text>
+
+  <!-- Left Zone: Orthogonal Hash & vnode_table -->
+  <rect x="20" y="62" width="276" height="232" rx="10" class="zone-l"/>
+  <text x="34" y="83" class="zhd-l">① 正交哈希 &amp; 过渡期路由表</text>
+
+  <rect x="34" y="94" width="248" height="50" rx="7" class="card"/>
+  <text x="158" y="113" class="h4-c" fill="#244a75">Key 一次哈希（高低位正交）</text>
+  <text x="158" y="132" class="desc-c">高 12 位选 Vnode [0..4095] · 低位选 Master 内部分片</text>
+
+  <rect x="34" y="156" width="248" height="48" rx="7" class="v-norm"/>
+  <text x="46" y="175" class="h4">未迁移 Vnode 段</text>
+  <text x="46" y="193" class="desc mono">vnode [0..2730] → 当前属主: A</text>
+
+  <rect x="34" y="214" width="248" height="68" rx="7" class="v-move"/>
+  <text x="46" y="233" class="h4" fill="#a44f0d">迁移中 Vnode 段（扩 / 缩容同一格式）</text>
+  <text x="46" y="250" class="desc mono">vnode [2731..4095] → 新属主: B</text>
+  <text x="46" y="266" class="desc mono" fill="#a44f0d">旧属主 (previous): A</text>
+
+  <!-- Right Zone: Foreground Operations during Transition -->
+  <rect x="336" y="62" width="464" height="232" rx="10" class="zone-r"/>
+  <text x="350" y="83" class="zhd-r">② 迁移中 Vnode 上的前台请求处理原理</text>
+
+  <!-- Op 1: Put -->
+  <rect x="350" y="96" width="436" height="52" rx="7" class="op-put"/>
+  <text x="364" y="115" class="h4" fill="#0a544a">写入（Put）→ 仅写当前 master</text>
+  <text x="364" y="135" class="desc">扩容时新集群立刻开始自然预热；缩容时待下线集群自动停止接收新写</text>
+
+  <!-- Op 2: Exist / Get -->
+  <rect x="350" y="158" width="436" height="68" rx="7" class="op-get"/>
+  <text x="364" y="177" class="h4" fill="#244a75">读查（Exist / Get）→ 先查 master，仅 Miss 串行补查 previous</text>
+  <text x="364" y="196" class="desc">1. 新旧集群都有时优先取当前 master；仅未命中子集向 previous 发起补查</text>
+  <text x="364" y="213" class="desc" fill="#0a544a">2. 查到副本地址后，客户端数据面跨集群直接 RDMA / TCP 读回数据（免搬迁）</text>
+
+  <!-- Op 3: Remove -->
+  <rect x="350" y="236" width="436" height="46" rx="7" class="op-del"/>
+  <text x="364" y="255" class="h4" fill="#5b3e8a">删除（Remove / RemoveAll）→ 当前 master 与 previous 双删</text>
+  <text x="364" y="272" class="desc">老数据不后台复制也不主动清理，随业务新写入自然老化后清除 previous 即可</text>
+
+  <!-- Clean bridge arrow between Zone 1 and Zone 2 -->
+  <path d="M 296,178 L 331,178" class="edge-b" marker-end="url(#mb)"/>
+
+  <!-- Footer -->
+  <rect x="20" y="306" width="780" height="34" rx="7" class="foot"/>
+  <text x="410" y="327" class="desc-c" fill="#3b4a45">爆炸半径隔离：各子集群独立主备与 etcd 选主 · 中心 etcd 仅存极少变更的路由表 · 独立 C 动态库供上层网关复用</text>
+</svg>
